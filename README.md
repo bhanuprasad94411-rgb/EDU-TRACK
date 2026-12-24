@@ -6,9 +6,9 @@ The platform provides three user roles: **Admin, Instructor, and Student**, each
 
 ## Live Application
 
-- **Frontend:** https://edu-track-tau-six.vercel.app/
-- **Backend:** https://edutrack-backend-9o8a.onrender.com
-- **GitHub Repository:** https://github.com/Usha-dev-sree/EduTrack
+- **Frontend:** https://edu-track-phi-rust.vercel.app/
+- **Backend:** https://edutrack-f59z.onrender.com
+- **GitHub Repository:** https://github.com/bhanuprasad94411-rgb/EduTrack
 
 ## Features
 
@@ -98,7 +98,7 @@ EduTrack/
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/Usha-dev-sree/EduTrack.git
+git clone https://github.com/bhanuprasad94411-rgb/EduTrack.git
 cd EduTrack
 ```
 
@@ -162,7 +162,7 @@ VITE_API_URL=http://localhost:5000/api
 For production deployment, configure the following environment variable in Vercel:
 
 ```env
-VITE_API_URL=https://edutrack-backend-9o8a.onrender.com/api
+VITE_API_URL=https://edutrack-f59z.onrender.com/api
 ```
 
 ## Production Deployment
@@ -177,7 +177,7 @@ The React frontend communicates with the Express backend through REST APIs. Mong
 
 The backend exposes a health-check endpoint:
 
-`https://edutrack-backend-9o8a.onrender.com/api/health`
+`https://edutrack-f59z.onrender.com/api/health`
 
 ## AI Integration
 
@@ -250,9 +250,9 @@ All AI-generated content is subject to verification.
 
 ## Repository
 
-**GitHub:** https://github.com/Usha-dev-sree/EduTrack
+**GitHub:** https://github.com/bhanuprasad94411-rgb/EduTrack
 
-**Live Application:** https://edu-track-tau-six.vercel.app/
+**Live Application:** https://edu-track-phi-rust.vercel.app/
 
 ---
 
