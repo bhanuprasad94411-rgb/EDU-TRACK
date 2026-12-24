@@ -5,6 +5,8 @@ const {
     createQuestion,
     getCourseQuestions,
     updateQuestionStatus,
+    updateQuestion,
+    deleteQuestion,
     generateQuestionsWithAI
 } = require("../controllers/questionController");
 const {
@@ -40,6 +42,22 @@ router.patch(
     authenticateUser,
     authorizeRoles("instructor"),
     updateQuestionStatus
+);
+
+// Instructor edits a question
+router.put(
+    "/:questionId",
+    authenticateUser,
+    authorizeRoles("instructor"),
+    updateQuestion
+);
+
+// Instructor deletes a question
+router.delete(
+    "/:questionId",
+    authenticateUser,
+    authorizeRoles("instructor"),
+    deleteQuestion
 );
 
 module.exports = router;

@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import AppLayout from "../components/AppLayout";
 import API from "../services/api";
 import "./Dashboard.css";
 
@@ -34,59 +35,86 @@ const StudentResult = () => {
     }, [assessmentId]);
 
     if (loading) {
-        return <div className="dashboard-main">
-            <p>Loading result...</p>
-        </div>;
+        return (
+            <AppLayout breadcrumb="Student / Assessment Result" title="Assessment Result">
+                <div className="courses-section">
+                    <p className="helper-text">Loading result...</p>
+                </div>
+            </AppLayout>
+        );
     }
 
     if (error) {
         return (
-            <div className="dashboard-main">
-                <h2>Result Not Available</h2>
-                <p className="error-message">{error}</p>
-                <button onClick={() => navigate("/student/assessments")}>
-                    Back to Assessments
-                </button>
-            </div>
+            <AppLayout
+                breadcrumb="Student / Assessment Result"
+                title="Result Not Available"
+                actions={
+                    <button
+                        type="button"
+                        className="btn-secondary-sm"
+                        onClick={() => navigate("/student/assessments")}
+                    >
+                        ← Back to Assessments
+                    </button>
+                }
+            >
+                <div className="courses-section">
+                    <p className="error-message">{error}</p>
+                </div>
+            </AppLayout>
         );
     }
 
     return (
-        <div className="dashboard-main">
-            <header className="dashboard-header">
-                <div>
-                    <h1>Assessment Result</h1>
-                    <p>{result.assessmentTitle}</p>
-                </div>
-                <span>Student</span>
-            </header>
-
-            <section className="courses-section">
-                <h2>Your Performance</h2>
-
-                <div className="course-card">
-                    <h3>Score</h3>
-                    <h1>{result.score} / {result.totalMarks}</h1>
-
-                    <h3>Percentage</h3>
-                    <h1>{result.percentage}%</h1>
-
-                    <h3>Result Status</h3>
-                    <p>{result.status}</p>
-
-                    <h3>Submitted At</h3>
-                    <p>
-                        {new Date(result.submittedAt).toLocaleString()}
-                    </p>
-                </div>
-
+        <AppLayout
+            breadcrumb="Student / Assessment Result"
+            title="Assessment Result"
+            subtitle={result.assessmentTitle}
+            actions={
                 <button
+                    type="button"
+                    className="btn-secondary-sm"
                     onClick={() => navigate("/student/assessments")}
                 >
-                    Back to Assessments
+                    ← Back to Assessments
                 </button>
+            }
+        >
+            <section className="dashboard-stats">
+                <div className="stat-card">
+                    <h3>{result.score} / {result.totalMarks}</h3>
+                    <p>Score</p>
+                </div>
+                <div className="stat-card">
+                    <h3>{result.percentage}%</h3>
+                    <p>Percentage</p>
+                </div>
+                <div className="stat-card">
+                    <h3>{result.status}</h3>
+                    <p>Result Status</p>
+                </div>
             </section>
-        </div>
+
+            <section className="courses-section">
+                <h2>Submission Details</h2>
+                <p className="helper-text">
+                    Submitted at: {new Date(result.submittedAt).toLocaleString()}
+                </p>
+                <div className="et-progress-track">
+                    <div
+                        className={`et-progress-fill ${
+                            result.percentage >= 75
+                                ? "good"
+                                : result.percentage >= 50
+                                    ? "mid"
+                                    : "weak"
+                        }`}
+                        style={{ width: `${Math.min(100, Math.max(0, result.percentage))}%` }}
+                    />
+                </div>
+            </section>
+        </AppLayout>
     );
 };
 

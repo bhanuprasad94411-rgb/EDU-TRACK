@@ -122,6 +122,7 @@ const loginUser = async (req, res) => {
             message: "Login successful",
             token,
             user: {
+                _id: user._id,
                 id: user._id,
                 name: user.name,
                 email: user.email,
@@ -152,7 +153,10 @@ const getCurrentUser = async (req, res) => {
 
         res.status(200).json({
             success: true,
-            user
+            user: {
+                ...user.toObject(),
+                id: user._id
+            }
         });
 
     } catch (error) {

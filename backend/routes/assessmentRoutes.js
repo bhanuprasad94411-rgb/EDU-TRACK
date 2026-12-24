@@ -9,7 +9,8 @@ const {
     submitAssessment,
     releaseAssessmentResults,
     getStudentResult,
-    getStudentAnalytics
+    getStudentAnalytics,
+    getAssessmentSubmissions
 } = require("../controllers/assessmentController");
 const {
     authenticateUser,
@@ -48,6 +49,14 @@ router.post("/:assessmentId/start", authenticateUser, authorizeRoles("student"),
 
 // Submit assessment
 router.post("/:assessmentId/submit", authenticateUser, authorizeRoles("student"), submitAssessment);
+
+// Get instructor assessment submissions for monitoring
+router.get(
+    "/:assessmentId/submissions",
+    authenticateUser,
+    authorizeRoles("instructor"),
+    getAssessmentSubmissions
+);
 
 // Release results
 router.patch("/:assessmentId/release-results", authenticateUser, authorizeRoles("instructor"), releaseAssessmentResults);

@@ -2,15 +2,18 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
+import AppLayout from "../components/AppLayout";
 import API from "../services/api";
 import "./Dashboard.css";
 
 const InstructorDashboard = () => {
-    const { user, logout } = useAuth();
+    const { user } = useAuth();
     const navigate = useNavigate();
 
     const [courses, setCourses] = useState([]);
     const [assessmentCount, setAssessmentCount] = useState(0);
+    const [enrollmentRequests, setEnrollmentRequests] = useState([]);
+    const [reviewingKey, setReviewingKey] = useState("");
 
     const [loading, setLoading] = useState(true);
     const [creating, setCreating] = useState(false);
@@ -31,22 +34,27 @@ const InstructorDashboard = () => {
             try {
                 const results = await Promise.allSettled([
                     API.get("/courses"),
-                    API.get("/assessments/instructor")
+                    API.get("/assessments/instructor"),
+                    API.get("/courses/enrollment-requests")
                 ]);
 
                 if (results[0].status === "fulfilled") {
                     const allCourses =
                         results[0].value.data.courses || [];
 
+                    const currentUserId = user?._id || user?.id;
+
                     const instructorCourses = allCourses.filter(
                         (course) => {
                             const instructorId =
-                                typeof course.createdBy === "object"
-                                    ? course.createdBy?._id
-                                    : course.createdBy;
+                                typeof course.instructor === "object"
+                                    ? course.instructor?._id
+                                    : course.instructor;
 
-                            return !instructorId ||
-                                instructorId === user?._id;
+                            return Boolean(
+                                currentUserId &&
+                                instructorId === currentUserId
+                            );
                         }
                     );
 
@@ -64,13 +72,19 @@ const InstructorDashboard = () => {
 
                     setAssessmentCount(assessments.length);
                 }
+
+                if (results[2].status === "fulfilled") {
+                    setEnrollmentRequests(
+                        results[2].value.data.requests || []
+                    );
+                }
             } finally {
                 setLoading(false);
             }
         };
 
         fetchDashboardData();
-    }, [user?._id]);
+    }, [user?._id, user?.id]);
 
     const totalStudents = new Set(
         courses.flatMap((course) =>
@@ -120,6 +134,54 @@ const InstructorDashboard = () => {
         }
     };
 
+    const handleReviewEnrollment = async (courseId, studentId, status) => {
+        const key = `${courseId}-${studentId}`;
+        setReviewingKey(key);
+        setCourseMessage("");
+        setError("");
+
+        try {
+            const response = await API.patch(
+                `/courses/${courseId}/enrollments/${studentId}`,
+                { status }
+            );
+
+            setEnrollmentRequests((prev) =>
+                prev.filter(
+                    (req) =>
+                        !(req.courseId === courseId && req.student._id === studentId)
+                )
+            );
+
+            if (status === "approved") {
+                setCourses((prev) =>
+                    prev.map((course) =>
+                        course._id === courseId
+                            ? {
+                                ...course,
+                                enrolledStudents: [
+                                    ...(course.enrolledStudents || []),
+                                    studentId
+                                ]
+                            }
+                            : course
+                    )
+                );
+            }
+
+            setCourseMessage(
+                response.data.message || `Enrollment ${status} successfully!`
+            );
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to review enrollment request."
+            );
+        } finally {
+            setReviewingKey("");
+        }
+    };
+
     const resetCourseForm = () => {
         setCourseData({
             title: "",
@@ -133,71 +195,20 @@ const InstructorDashboard = () => {
     };
 
     return (
-        <div className="dashboard-container instructor-dashboard">
-
-            {/* Sidebar */}
-            <aside className="sidebar">
-                <h2>EduTrack</h2>
-
-                <nav>
-                    <p
-                        className="active"
-                        onClick={() => navigate("/instructor")}
-                    >
-                        Dashboard
-                    </p>
-
-                    <p
-                        onClick={() =>
-                            document.getElementById("my-courses")
-                                ?.scrollIntoView({ behavior: "smooth" })
-                        }
-                    >
-                        My Courses
-                    </p>
-
-                    <p onClick={() =>
-                        navigate("/instructor/materials")
-                    }>
-                        Learning Materials
-                    </p>
-
-                    <p onClick={() =>
-                        navigate("/instructor/questions")
-                    }>
-                        Question Bank
-                    </p>
-
-                    <p onClick={() =>
-                        navigate("/instructor/ai-generator")
-                    }>
-                        AI Question Generator
-                    </p>
-
-                    <p onClick={() =>
-                        navigate("/instructor/assessments")
-                    }>
-                        Assessment Management
-                    </p>
-                </nav>
-
-                <button onClick={logout}>Logout</button>
-            </aside>
-
-            {/* Main Content */}
-            <main className="dashboard-main">
-
-                <header className="dashboard-header">
-                    <div>
-                        <h1>Instructor Dashboard</h1>
-                        <p>
-                            Welcome back, {user?.name || "Instructor"}!
-                        </p>
-                    </div>
-
-                    <span>Instructor</span>
-                </header>
-
+        <AppLayout
+            breadcrumb="Instructor / Overview"
+            title="Instructor Dashboard"
+            subtitle={`Welcome back, ${user?.name || "Instructor"}!`}
+            actions={
+                <button
+                    type="button"
+                    className="btn-primary-sm"
+                    onClick={() => navigate("/instructor/ai-generator")}
+                >
+                    ✦ Generate AI Questions
+                </button>
+            }
+        >
                 {/* Welcome Section */}
                 <section className="dashboard-welcome">
                     <h2>Teaching Overview</h2>
@@ -226,10 +237,90 @@ const InstructorDashboard = () => {
                     </div>
 
                     <div className="stat-card">
-                        <h3>AI</h3>
-                        <p>Question Generator</p>
+                        <h3>{enrollmentRequests.length}</h3>
+                        <p>Pending Requests</p>
                     </div>
 
+                </section>
+
+                {/* Enrollment Requests */}
+                <section className="courses-section" id="enrollment-requests">
+                    <div className="courses-heading">
+                        <div>
+                            <h2>Pending Enrollment Requests</h2>
+                            <p>
+                                Approve or reject students waiting to join your courses.
+                            </p>
+                        </div>
+                        <span className="status-pill status-pending">
+                            {enrollmentRequests.length} Pending
+                        </span>
+                    </div>
+
+                    {enrollmentRequests.length === 0 ? (
+                        <p className="helper-text">
+                            No pending enrollment requests right now.
+                        </p>
+                    ) : (
+                        <div className="admin-table-container">
+                            <table className="admin-users-table">
+                                <thead>
+                                    <tr>
+                                        <th>Student</th>
+                                        <th>Email</th>
+                                        <th>Course</th>
+                                        <th>Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {enrollmentRequests.map((req) => {
+                                        const key = `${req.courseId}-${req.student._id}`;
+                                        const isBusy = reviewingKey === key;
+
+                                        return (
+                                            <tr key={key}>
+                                                <td><strong>{req.student.name}</strong></td>
+                                                <td>{req.student.email}</td>
+                                                <td>{req.courseTitle}</td>
+                                                <td>
+                                                    <div className="card-actions-row" style={{ marginTop: 0 }}>
+                                                        <button
+                                                            type="button"
+                                                            className="btn-primary-sm"
+                                                            disabled={isBusy}
+                                                            onClick={() =>
+                                                                handleReviewEnrollment(
+                                                                    req.courseId,
+                                                                    req.student._id,
+                                                                    "approved"
+                                                                )
+                                                            }
+                                                        >
+                                                            Approve
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            className="btn-danger-sm"
+                                                            disabled={isBusy}
+                                                            onClick={() =>
+                                                                handleReviewEnrollment(
+                                                                    req.courseId,
+                                                                    req.student._id,
+                                                                    "rejected"
+                                                                )
+                                                            }
+                                                        >
+                                                            Reject
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
                 </section>
 
                 {/* Quick Actions */}
@@ -426,16 +517,20 @@ const InstructorDashboard = () => {
                                     </span>
 
                                     <p>
-                                        Level: {course.level}
+                                        Level: {course.level} • Students: {course.enrolledStudents?.length || 0}
                                     </p>
 
-                                    <button
-                                        onClick={() =>
-                                            navigate("/instructor/materials")
-                                        }
-                                    >
-                                        Manage Materials →
-                                    </button>
+                                    <div className="card-actions-row">
+                                        <button
+                                            type="button"
+                                            className="btn-secondary-sm"
+                                            onClick={() =>
+                                                navigate("/instructor/materials")
+                                            }
+                                        >
+                                            Manage Materials →
+                                        </button>
+                                    </div>
                                 </div>
                             ))}
                         </div>
@@ -443,8 +538,7 @@ const InstructorDashboard = () => {
 
                 </section>
 
-            </main>
-        </div>
+        </AppLayout>
     );
 };
 

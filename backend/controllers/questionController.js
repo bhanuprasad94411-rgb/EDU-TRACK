@@ -1,6 +1,7 @@
 
 const Question = require("../models/Question");
 const Course = require("../models/Course");
+const Assessment = require("../models/Assessment");
 const { generateAIQuestions } = require("../services/geminiService");
 // 1. CREATE QUESTION (Instructor only)
 const createQuestion = async (req, res) => {
@@ -203,10 +204,10 @@ const generateQuestionsWithAI = async (req, res) => {
 
         if (!Number.isInteger(questionCount) ||
             questionCount < 1 ||
-            questionCount > 10) {
+            questionCount > 20) {
             return res.status(400).json({
                 success: false,
-                message: "Question count must be between 1 and 10"
+                message: "Question count must be between 1 and 20"
             });
         }
 
@@ -290,9 +291,140 @@ const generateQuestionsWithAI = async (req, res) => {
         });
     }
 };
+const updateQuestion = async (req, res) => {
+    try {
+        const { topic, questionText, options, correctAnswer, explanation } = req.body;
+
+        const question = await Question.findById(req.params.questionId);
+        if (!question) {
+            return res.status(404).json({
+                success: false,
+                message: "Question not found"
+            });
+        }
+
+        const course = await Course.findById(question.course);
+        if (!course || course.instructor.toString() !== req.user.id) {
+            return res.status(403).json({
+                success: false,
+                message: "Only the course instructor can edit this question"
+            });
+        }
+
+        if (options !== undefined) {
+            if (
+                !Array.isArray(options) ||
+                options.length !== 4 ||
+                options.some(option => typeof option !== "string" || !option.trim())
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Please provide exactly four valid options"
+                });
+            }
+            question.options = options;
+        }
+
+        if (correctAnswer !== undefined) {
+            if (
+                !Number.isInteger(correctAnswer) ||
+                correctAnswer < 0 ||
+                correctAnswer > 3
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Correct answer must be between 0 and 3"
+                });
+            }
+            question.correctAnswer = correctAnswer;
+        }
+
+        if (topic !== undefined) {
+            if (!String(topic).trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Topic cannot be empty"
+                });
+            }
+            question.topic = String(topic).trim();
+        }
+        if (questionText !== undefined) {
+            if (!String(questionText).trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Question text cannot be empty"
+                });
+            }
+            question.questionText = String(questionText).trim();
+        }
+        if (explanation !== undefined) question.explanation = explanation;
+
+        await question.save();
+
+        res.status(200).json({
+            success: true,
+            message: "Question updated successfully",
+            question
+        });
+    } catch (error) {
+        console.error("Update question error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Unable to update question"
+        });
+    }
+};
+
+const deleteQuestion = async (req, res) => {
+    try {
+        const question = await Question.findById(req.params.questionId);
+        if (!question) {
+            return res.status(404).json({
+                success: false,
+                message: "Question not found"
+            });
+        }
+
+        const course = await Course.findById(question.course);
+        if (!course || course.instructor.toString() !== req.user.id) {
+            return res.status(403).json({
+                success: false,
+                message: "Only the course instructor can delete this question"
+            });
+        }
+
+        const usedInAssessment = await Assessment.exists({
+            questions: question._id
+        });
+        if (usedInAssessment) {
+            return res.status(409).json({
+                success: false,
+                message: "Cannot delete a question that is already used in an assessment"
+            });
+        }
+
+        await question.deleteOne();
+
+        res.status(200).json({
+            success: true,
+            message: "Question deleted successfully"
+        });
+    } catch (error) {
+        console.error("Delete question error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Unable to delete question"
+        });
+    }
+};
+
 module.exports = {
     createQuestion,
     getCourseQuestions,
     updateQuestionStatus,
+    updateQuestion,
+    deleteQuestion,
     generateQuestionsWithAI
 };

@@ -1,15 +1,25 @@
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import AppLayout from "../components/AppLayout";
 import API from "../services/api";
 import "./Dashboard.css";
 
 const TakeAssessment = () => {
     const { assessmentId } = useParams();
     const navigate = useNavigate();
+    const draftKey = `edutrack_answers_${assessmentId}`;
+    const hasAutoSubmittedRef = useRef(false);
 
     const [questions, setQuestions] = useState([]);
-    const [answers, setAnswers] = useState({});
+    const [answers, setAnswers] = useState(() => {
+        try {
+            const saved = localStorage.getItem(draftKey);
+            return saved ? JSON.parse(saved) : {};
+        } catch {
+            return {};
+        }
+    });
     const [timeLeft, setTimeLeft] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -55,75 +65,130 @@ const TakeAssessment = () => {
     }, [loading, timeLeft]);
 
     const handleAnswer = (questionId, optionIndex) => {
-        setAnswers((previous) => ({
-            ...previous,
-            [questionId]: optionIndex
-        }));
+        setAnswers((previous) => {
+            const updated = {
+                ...previous,
+                [questionId]: optionIndex
+            };
+            try {
+                localStorage.setItem(draftKey, JSON.stringify(updated));
+            } catch {
+                // Ignore storage quota errors
+            }
+            return updated;
+        });
     };
 
-   const handleSubmit = useCallback(async () => {
-    if (submitting) return;
+    const handleSubmit = useCallback(async () => {
+        if (submitting) return;
 
-    setSubmitting(true);
-    setError("");
+        setSubmitting(true);
+        setError("");
 
-    try {
-                const formattedAnswers = Object.entries(answers).map(
-            ([questionId, selectedOption]) => ({
-                question: questionId,
-                selectedOption: Number(selectedOption)
-            })
-        );
+        try {
+            const formattedAnswers = Object.entries(answers).map(
+                ([questionId, selectedOption]) => ({
+                    question: questionId,
+                    selectedOption: Number(selectedOption)
+                })
+            );
 
-await API.post(
-    `/assessments/${assessmentId}/submit`,
-    { answers: formattedAnswers }
-);
+            await API.post(
+                `/assessments/${assessmentId}/submit`,
+                { answers: formattedAnswers }
+            );
 
-        alert("Assessment submitted successfully!");
-        navigate("/student/assessments");
-    } catch (err) {
-        setError(
-            err.response?.data?.message ||
-            "Unable to submit assessment."
-        );
-    } finally {
-        setSubmitting(false);
-    }
-}, [assessmentId, answers, submitting, navigate]);
-useEffect(() => {
-    if (!loading && timeLeft === 0 && questions.length > 0) {
-        const timeoutId = setTimeout(() => {
+            try {
+                localStorage.removeItem(draftKey);
+            } catch {
+                // Ignore storage errors
+            }
+
+            alert("Assessment submitted successfully!");
+            navigate("/student/assessments");
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to submit assessment."
+            );
+        } finally {
+            setSubmitting(false);
+        }
+    }, [assessmentId, answers, draftKey, submitting, navigate]);
+
+    useEffect(() => {
+        if (
+            !loading &&
+            timeLeft === 0 &&
+            questions.length > 0 &&
+            !hasAutoSubmittedRef.current
+        ) {
+            hasAutoSubmittedRef.current = true;
             handleSubmit();
-        }, 0);
+        }
+    }, [timeLeft, loading, questions.length, handleSubmit]);
 
-        return () => clearTimeout(timeoutId);
+    if (loading) {
+        return (
+            <AppLayout breadcrumb="Student / Take Assessment" title="Take Assessment">
+                <div className="courses-section">
+                    <p className="helper-text">Loading assessment...</p>
+                </div>
+            </AppLayout>
+        );
     }
-}, [timeLeft, loading, questions.length, handleSubmit]);
-    if (loading) return <p>Loading assessment...</p>;
 
     if (error && questions.length === 0) {
-        return <p className="error-message">{error}</p>;
+        return (
+            <AppLayout
+                breadcrumb="Student / Take Assessment"
+                title="Unable to Open Assessment"
+                actions={
+                    <button
+                        type="button"
+                        className="btn-secondary-sm"
+                        onClick={() => navigate("/student/assessments")}
+                    >
+                        ← Back to Assessments
+                    </button>
+                }
+            >
+                <div className="courses-section">
+                    <p className="error-message">{error}</p>
+                </div>
+            </AppLayout>
+        );
     }
 
     return (
-        <div className="dashboard-main">
-            <header className="dashboard-header">
-                <h1>Take Assessment</h1>
-                <h2>
-                    Time Left: {Math.floor(timeLeft / 60)}:
-                    {String(timeLeft % 60).padStart(2, "0")}
-                </h2>
-            </header>
-
+        <AppLayout
+            breadcrumb="Student / Take Assessment"
+            title="Take Assessment"
+            subtitle="Your selected answers are auto-saved locally while the timer runs."
+            actions={
+                <>
+                    <span className="timer-pill">
+                        ⏱ {Math.floor(timeLeft / 60)}:
+                        {String(timeLeft % 60).padStart(2, "0")}
+                    </span>
+                    <button
+                        type="button"
+                        className="btn-secondary-sm"
+                        onClick={() => navigate("/student/assessments")}
+                    >
+                        ← Back
+                    </button>
+                </>
+            }
+        >
             {error && <p className="error-message">{error}</p>}
 
             {questions.map((question, index) => (
                 <section className="courses-section" key={question._id}>
-                    <h3>{index + 1}. {question.questionText}</h3>
+                    <h2>{index + 1}. {question.questionText}</h2>
 
                     {question.options.map((option, optionIndex) => (
-                        <label key={optionIndex} style={{ display: "block" }}>
+                        <label key={optionIndex} className="radio-option">
                             <input
                                 type="radio"
                                 name={question._id}
@@ -132,19 +197,23 @@ useEffect(() => {
                                     handleAnswer(question._id, optionIndex)
                                 }
                             />
-                            {option}
+                            <span>{option}</span>
                         </label>
                     ))}
                 </section>
             ))}
 
-            <button
-                onClick={handleSubmit}
-                disabled={submitting || timeLeft === 0}
-            >
-                {submitting ? "Submitting..." : "Submit Assessment"}
-            </button>
-        </div>
+            <div>
+                <button
+                    type="button"
+                    className="btn-primary-sm"
+                    onClick={handleSubmit}
+                    disabled={submitting || timeLeft === 0}
+                >
+                    {submitting ? "Submitting..." : "Submit Assessment"}
+                </button>
+            </div>
+        </AppLayout>
     );
 };
 

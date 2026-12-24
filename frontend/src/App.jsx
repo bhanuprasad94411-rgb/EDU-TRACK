@@ -14,6 +14,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import StudentDashboard from "./pages/StudentDashboard";
 import Register from "./pages/Register";
 import StudentMaterials from "./pages/StudentMaterials";
+import StudentCourses from "./pages/StudentCourses";
 
 const ProtectedRoute = ({ children, allowedRole }) => {
     const { user, authLoading } = useAuth();
@@ -47,6 +48,14 @@ function App() {
                   </ProtectedRoute>
               }
           />
+          <Route
+                path="/student/courses"
+                element={
+                    <ProtectedRoute allowedRole="student">
+                        <StudentCourses />
+                    </ProtectedRoute>
+                }
+            />
           <Route
                 path="/student/materials"
                 element={

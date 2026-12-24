@@ -122,7 +122,114 @@ const getCourseMaterials = async (req, res) => {
     }
 };
 
+// 3. UPDATE COURSE MATERIAL (Instructor only)
+const updateMaterial = async (req, res) => {
+    try {
+        const { title, description, type, resourceUrl } = req.body;
+        const material = await Material.findById(req.params.materialId);
+
+        if (!material) {
+            return res.status(404).json({
+                success: false,
+                message: "Material not found"
+            });
+        }
+
+        const course = await Course.findById(material.course);
+
+        if (!course || course.instructor.toString() !== req.user.id) {
+            return res.status(403).json({
+                success: false,
+                message: "You can only update materials from your own courses"
+            });
+        }
+
+        if (title !== undefined) {
+            if (!String(title).trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Title cannot be empty"
+                });
+            }
+            material.title = String(title).trim();
+        }
+        if (description !== undefined) {
+            if (!String(description).trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Description cannot be empty"
+                });
+            }
+            material.description = String(description).trim();
+        }
+        if (type !== undefined) material.type = type;
+        if (resourceUrl !== undefined) {
+            if (!String(resourceUrl).trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Resource URL cannot be empty"
+                });
+            }
+            material.resourceUrl = String(resourceUrl).trim();
+        }
+
+        await material.save();
+
+        res.status(200).json({
+            success: true,
+            message: "Learning material updated successfully",
+            material
+        });
+    } catch (error) {
+        console.error("Update material error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Unable to update learning material"
+        });
+    }
+};
+
+// 4. DELETE COURSE MATERIAL (Instructor only)
+const deleteMaterial = async (req, res) => {
+    try {
+        const material = await Material.findById(req.params.materialId);
+
+        if (!material) {
+            return res.status(404).json({
+                success: false,
+                message: "Material not found"
+            });
+        }
+
+        const course = await Course.findById(material.course);
+
+        if (!course || course.instructor.toString() !== req.user.id) {
+            return res.status(403).json({
+                success: false,
+                message: "You can only delete materials from your own courses"
+            });
+        }
+
+        await material.deleteOne();
+
+        res.status(200).json({
+            success: true,
+            message: "Learning material deleted successfully"
+        });
+    } catch (error) {
+        console.error("Delete material error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Unable to delete learning material"
+        });
+    }
+};
+
 module.exports = {
     addMaterial,
-    getCourseMaterials
+    getCourseMaterials,
+    updateMaterial,
+    deleteMaterial
 };

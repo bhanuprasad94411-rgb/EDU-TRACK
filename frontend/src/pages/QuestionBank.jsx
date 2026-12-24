@@ -1,11 +1,13 @@
 
 import { useEffect, useState } from "react";
+import AppLayout from "../components/AppLayout";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import "./Dashboard.css";
 
 const QuestionBank = () => {
     const { user } = useAuth();
+    const currentUserId = user?._id || user?.id;
 
     const [courses, setCourses] = useState([]);
     const [selectedCourse, setSelectedCourse] = useState("");
@@ -14,6 +16,8 @@ const QuestionBank = () => {
     const [loading, setLoading] = useState(true);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
+    const [editingQuestionId, setEditingQuestionId] = useState(null);
+    const [statusFilter, setStatusFilter] = useState("all");
 
     const [questionData, setQuestionData] = useState({
         topic: "",
@@ -28,7 +32,14 @@ const QuestionBank = () => {
         const fetchCourses = async () => {
             try {
                 const response = await API.get("/courses");
-                const courseList = response.data.courses || [];
+                const allCourses = response.data.courses || [];
+                const courseList = allCourses.filter((course) => {
+                    const instructorId =
+                        typeof course.instructor === "object"
+                            ? course.instructor?._id
+                            : course.instructor;
+                    return currentUserId && instructorId === currentUserId;
+                });
 
                 setCourses(courseList);
 
@@ -43,7 +54,7 @@ const QuestionBank = () => {
         };
 
         fetchCourses();
-    }, []);
+    }, [currentUserId]);
 
     // Fetch questions whenever course changes
     useEffect(() => {
@@ -77,20 +88,28 @@ const QuestionBank = () => {
         });
     };
 
-    // Create manual question
+    // Create or update question
     const handleCreateQuestion = async (e) => {
         e.preventDefault();
         setMessage("");
         setError("");
 
         try {
-            await API.post("/questions", {
-                ...questionData,
-                courseId: selectedCourse,
-                correctAnswer: Number(questionData.correctAnswer)
-            });
-
-            setMessage("Question added successfully!");
+            if (editingQuestionId) {
+                await API.put(`/questions/${editingQuestionId}`, {
+                    ...questionData,
+                    correctAnswer: Number(questionData.correctAnswer)
+                });
+                setMessage("Question updated successfully!");
+                setEditingQuestionId(null);
+            } else {
+                await API.post("/questions", {
+                    ...questionData,
+                    courseId: selectedCourse,
+                    correctAnswer: Number(questionData.correctAnswer)
+                });
+                setMessage("Question added successfully!");
+            }
 
             setQuestionData({
                 topic: "",
@@ -109,7 +128,52 @@ const QuestionBank = () => {
         } catch (err) {
             setError(
                 err.response?.data?.message ||
-                "Unable to create question"
+                (editingQuestionId
+                    ? "Unable to update question"
+                    : "Unable to create question")
+            );
+        }
+    };
+
+    const handleEditQuestion = (question) => {
+        setEditingQuestionId(question._id);
+        setQuestionData({
+            topic: question.topic || "",
+            questionText: question.questionText || "",
+            options: [...question.options],
+            correctAnswer: String(question.correctAnswer),
+            explanation: question.explanation || ""
+        });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const handleCancelEdit = () => {
+        setEditingQuestionId(null);
+        setQuestionData({
+            topic: "",
+            questionText: "",
+            options: ["", "", "", ""],
+            correctAnswer: "0",
+            explanation: ""
+        });
+    };
+
+    const handleDeleteQuestion = async (questionId) => {
+        if (!window.confirm("Delete this question?")) return;
+        setMessage("");
+        setError("");
+
+        try {
+            await API.delete(`/questions/${questionId}`);
+            setMessage("Question deleted successfully!");
+            setQuestions((prev) => prev.filter((q) => q._id !== questionId));
+            if (editingQuestionId === questionId) {
+                handleCancelEdit();
+            }
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to delete question"
             );
         }
     };
@@ -141,15 +205,48 @@ const QuestionBank = () => {
         }
     };
 
+    const handleApproveAllPending = async () => {
+        const pending = questions.filter((q) => q.status === "pending");
+        if (pending.length === 0) return;
+
+        setMessage("");
+        setError("");
+
+        try {
+            await Promise.all(
+                pending.map((q) =>
+                    API.patch(`/questions/${q._id}/status`, { status: "approved" })
+                )
+            );
+            setMessage(`Approved ${pending.length} pending questions!`);
+            const response = await API.get(`/questions/course/${selectedCourse}`);
+            setQuestions(response.data.questions || []);
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to approve pending questions"
+            );
+        }
+    };
+
+    const statusCounts = {
+        all: questions.length,
+        approved: questions.filter((q) => q.status === "approved").length,
+        pending: questions.filter((q) => q.status === "pending").length,
+        rejected: questions.filter((q) => q.status === "rejected").length
+    };
+
+    const filteredQuestions =
+        statusFilter === "all"
+            ? questions
+            : questions.filter((q) => q.status === statusFilter);
+
     return (
-        <div className="dashboard-main">
-            <header className="dashboard-header">
-                <div>
-                    <h1>Question Bank</h1>
-                    <p>Welcome, {user.name}!</p>
-                </div>
-                <span>Instructor</span>
-            </header>
+        <AppLayout
+            breadcrumb="Instructor / Question Bank"
+            title="Question Bank"
+            subtitle="Create, review, approve, edit, or remove course questions."
+        >
 
             {message && (
                 <p className="success-message">{message}</p>
@@ -188,7 +285,11 @@ const QuestionBank = () => {
             {selectedCourse && (
                 <>
                     <section className="courses-section">
-                        <h2>Add New Question</h2>
+                        <h2>
+                            {editingQuestionId
+                                ? "Edit Question"
+                                : "Add New Question"}
+                        </h2>
 
                         <form
                             className="course-form"
@@ -263,19 +364,60 @@ const QuestionBank = () => {
                                 }
                             />
 
-                            <button type="submit">
-                                Add Question
-                            </button>
+                            <div className="course-form-actions">
+                                <button type="submit">
+                                    {editingQuestionId
+                                        ? "Save Changes"
+                                        : "Add Question"}
+                                </button>
+                                {editingQuestionId && (
+                                    <button
+                                        type="button"
+                                        onClick={handleCancelEdit}
+                                    >
+                                        Cancel Edit
+                                    </button>
+                                )}
+                            </div>
                         </form>
                     </section>
 
                     <section className="courses-section">
-                        <h2>Available Questions</h2>
+                        <div className="courses-heading">
+                            <div>
+                                <h2>Available Questions</h2>
+                                <p>
+                                    {statusCounts.approved} approved • {statusCounts.pending} pending • {statusCounts.rejected} rejected
+                                </p>
+                            </div>
+                            {statusCounts.pending > 0 && (
+                                <button
+                                    type="button"
+                                    className="btn-primary-sm"
+                                    onClick={handleApproveAllPending}
+                                >
+                                    Approve All Pending ({statusCounts.pending})
+                                </button>
+                            )}
+                        </div>
 
-                        {questions.length === 0 ? (
-                            <p>No questions available for this course.</p>
+                        <div className="filter-pills-row">
+                            {["all", "approved", "pending", "rejected"].map((status) => (
+                                <button
+                                    key={status}
+                                    type="button"
+                                    className={`filter-pill ${statusFilter === status ? "active" : ""}`}
+                                    onClick={() => setStatusFilter(status)}
+                                >
+                                    {status.charAt(0).toUpperCase() + status.slice(1)} ({statusCounts[status]})
+                                </button>
+                            ))}
+                        </div>
+
+                        {filteredQuestions.length === 0 ? (
+                            <p className="helper-text">No questions match this filter.</p>
                         ) : (
-                            questions.map((question) => (
+                            filteredQuestions.map((question) => (
                                 <div
                                     className="course-card"
                                     key={question._id}
@@ -291,16 +433,34 @@ const QuestionBank = () => {
                                     ))}
 
                                     <p>
+                                        <strong>Correct Answer:</strong>{" "}
+                                        Option {question.correctAnswer + 1} (
+                                        {question.options[question.correctAnswer]})
+                                    </p>
+
+                                    {question.explanation && (
+                                        <p>
+                                            <strong>Explanation:</strong>{" "}
+                                            {question.explanation}
+                                        </p>
+                                    )}
+
+                                    <p>
                                         Source: {question.source}
                                     </p>
 
                                     <p>
-                                        Status: {question.status}
+                                        Status:{" "}
+                                        <span className={`status-pill status-${question.status}`}>
+                                            {question.status}
+                                        </span>
                                     </p>
 
-                                    {question.status === "pending" && (
-                                        <>
+                                    <div className="card-actions-row">
+                                        {question.status !== "approved" && (
                                             <button
+                                                type="button"
+                                                className="btn-primary-sm"
                                                 onClick={() =>
                                                     handleQuestionStatus(
                                                         question._id,
@@ -310,8 +470,12 @@ const QuestionBank = () => {
                                             >
                                                 Approve
                                             </button>
+                                        )}
 
+                                        {question.status !== "rejected" && (
                                             <button
+                                                type="button"
+                                                className="btn-secondary-sm"
                                                 onClick={() =>
                                                     handleQuestionStatus(
                                                         question._id,
@@ -321,15 +485,37 @@ const QuestionBank = () => {
                                             >
                                                 Reject
                                             </button>
-                                        </>
-                                    )}
+                                        )}
+
+                                        <button
+                                            type="button"
+                                            className="btn-secondary-sm"
+                                            onClick={() =>
+                                                handleEditQuestion(question)
+                                            }
+                                        >
+                                            Edit
+                                        </button>
+
+                                        <button
+                                            type="button"
+                                            className="btn-danger-sm"
+                                            onClick={() =>
+                                                handleDeleteQuestion(
+                                                    question._id
+                                                )
+                                            }
+                                        >
+                                            Delete
+                                        </button>
+                                    </div>
                                 </div>
                             ))
                         )}
                     </section>
                 </>
             )}
-        </div>
+        </AppLayout>
     );
 };
 

@@ -1,15 +1,20 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import AppLayout from "../components/AppLayout";
+import MaterialPreview from "../components/MaterialPreview";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import "./Dashboard.css";
 
 const Materials = () => {
     const { user } = useAuth();
+    const currentUserId = user?._id || user?.id;
 
     const [courses, setCourses] = useState([]);
     const [selectedCourse, setSelectedCourse] = useState("");
     const [materials, setMaterials] = useState([]);
+    const [previewId, setPreviewId] = useState(null);
+    const [editingMaterialId, setEditingMaterialId] = useState(null);
 
     const [loading, setLoading] = useState(true);
     const [message, setMessage] = useState("");
@@ -26,7 +31,18 @@ const Materials = () => {
         const fetchCourses = async () => {
             try {
                 const response = await API.get("/courses");
-                setCourses(response.data.courses);
+                const allCourses = response.data.courses || [];
+                const ownCourses = allCourses.filter((course) => {
+                    const instructorId =
+                        typeof course.instructor === "object"
+                            ? course.instructor?._id
+                            : course.instructor;
+                    return currentUserId && instructorId === currentUserId;
+                });
+                setCourses(ownCourses);
+                if (ownCourses.length > 0) {
+                    setSelectedCourse(ownCourses[0]._id);
+                }
           } catch {
               setError("Unable to load courses");
           } finally {
@@ -35,9 +51,9 @@ const Materials = () => {
         };
 
         fetchCourses();
-    }, []);
+    }, [currentUserId]);
 
-    const fetchMaterials = async (courseId) => {
+    const fetchMaterials = useCallback(async (courseId) => {
         if (!courseId) return;
 
         try {
@@ -51,14 +67,56 @@ const Materials = () => {
             );
             setMaterials([]);
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        if (!selectedCourse) return;
+
+        let active = true;
+        const loadMaterials = async () => {
+            try {
+                const response = await API.get(`/materials/${selectedCourse}`);
+                if (!active) return;
+                setMaterials(response.data.materials || []);
+                setError("");
+            } catch (err) {
+                if (!active) return;
+                setError(
+                    err.response?.data?.message ||
+                    "Unable to load learning materials"
+                );
+                setMaterials([]);
+            }
+        };
+
+        loadMaterials();
+        return () => {
+            active = false;
+        };
+    }, [selectedCourse]);
 
     const handleCourseChange = (courseId) => {
         setSelectedCourse(courseId);
         setMessage("");
         setError("");
         setMaterials([]);
-        fetchMaterials(courseId);
+    };
+
+    const handleDeleteMaterial = async (materialId) => {
+        if (!window.confirm("Delete this learning material?")) return;
+        setMessage("");
+        setError("");
+
+        try {
+            await API.delete(`/materials/${materialId}`);
+            setMessage("Learning material deleted successfully!");
+            setMaterials((prev) => prev.filter((item) => item._id !== materialId));
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to delete learning material"
+            );
+        }
     };
 
     const handleAddMaterial = async (e) => {
@@ -68,12 +126,17 @@ const Materials = () => {
         setError("");
 
         try {
-            await API.post("/materials", {
-                ...materialData,
-                courseId: selectedCourse
-            });
-
-            setMessage("Learning material added successfully!");
+            if (editingMaterialId) {
+                await API.put(`/materials/${editingMaterialId}`, materialData);
+                setMessage("Learning material updated successfully!");
+                setEditingMaterialId(null);
+            } else {
+                await API.post("/materials", {
+                    ...materialData,
+                    courseId: selectedCourse
+                });
+                setMessage("Learning material added successfully!");
+            }
 
             setMaterialData({
                 title: "",
@@ -87,25 +150,53 @@ const Materials = () => {
         } catch (err) {
             setError(
                 err.response?.data?.message ||
-                "Unable to add learning material"
+                (editingMaterialId
+                    ? "Unable to update learning material"
+                    : "Unable to add learning material")
             );
         }
     };
 
+    const handleEditMaterial = (material) => {
+        setEditingMaterialId(material._id);
+        setMaterialData({
+            title: material.title || "",
+            description: material.description || "",
+            type: material.type || "PDF",
+            resourceUrl: material.resourceUrl || ""
+        });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    const handleCancelEdit = () => {
+        setEditingMaterialId(null);
+        setMaterialData({
+            title: "",
+            description: "",
+            type: "PDF",
+            resourceUrl: ""
+        });
+    };
+
     if (loading) {
-        return <p>Loading courses...</p>;
+        return (
+            <AppLayout
+                breadcrumb="Instructor / Learning Materials"
+                title="Learning Materials"
+            >
+                <div className="courses-section">
+                    <p className="helper-text">Loading courses...</p>
+                </div>
+            </AppLayout>
+        );
     }
 
     return (
-        <div className="materials-page">
-
-            <header className="dashboard-header">
-                <div>
-                    <h1>Learning Materials</h1>
-                    <p>Welcome, {user.name}</p>
-                </div>
-                <span>Instructor</span>
-            </header>
+        <AppLayout
+            breadcrumb="Instructor / Learning Materials"
+            title="Learning Materials"
+            subtitle="Add and manage notes, PDFs, videos, and links for your courses."
+        >
 
             {message && (
                 <p className="success-message">{message}</p>
@@ -138,7 +229,11 @@ const Materials = () => {
                 <>
                     <section className="courses-section material-form-section">
 
-                        <h2>Add Learning Material</h2>
+                        <h2>
+                            {editingMaterialId
+                                ? "Edit Learning Material"
+                                : "Add Learning Material"}
+                        </h2>
 
                         <form
                             className="course-form"
@@ -187,7 +282,11 @@ const Materials = () => {
 
                             <input
                                 type="url"
-                                placeholder="Resource URL"
+                                placeholder={
+                                    materialData.type === "Video"
+                                        ? "YouTube link or direct .mp4 video URL"
+                                        : "Direct PDF URL, Google Drive share link, or web URL"
+                                }
                                 value={materialData.resourceUrl}
                                 onChange={(e) =>
                                     setMaterialData({
@@ -198,9 +297,25 @@ const Materials = () => {
                                 required
                             />
 
-                            <button type="submit">
-                                Add Material
-                            </button>
+                            <p className="helper-text">
+                                Tip: Paste a direct PDF link, Google Drive link, YouTube URL, or direct <code>.mp4</code> link for inline student preview.
+                            </p>
+
+                            <div className="course-form-actions">
+                                <button type="submit">
+                                    {editingMaterialId
+                                        ? "Save Changes"
+                                        : "Add Material"}
+                                </button>
+                                {editingMaterialId && (
+                                    <button
+                                        type="button"
+                                        onClick={handleCancelEdit}
+                                    >
+                                        Cancel Edit
+                                    </button>
+                                )}
+                            </div>
 
                         </form>
 
@@ -231,13 +346,52 @@ const Materials = () => {
                                             {material.uploadedBy?.name || "Instructor"}
                                         </p>
 
-                                        <a
-                                            href={material.resourceUrl}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                        >
-                                            Open Material
-                                        </a>
+                                        <div className="card-actions-row">
+                                            <button
+                                                type="button"
+                                                className="btn-primary-sm"
+                                                onClick={() =>
+                                                    setPreviewId(
+                                                        previewId === material._id
+                                                            ? null
+                                                            : material._id
+                                                    )
+                                                }
+                                            >
+                                                {previewId === material._id
+                                                    ? "Hide Preview"
+                                                    : "Preview"}
+                                            </button>
+                                            <a
+                                                href={material.resourceUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                            >
+                                                Open Material ↗
+                                            </a>
+                                            <button
+                                                type="button"
+                                                className="btn-secondary-sm"
+                                                onClick={() =>
+                                                    handleEditMaterial(material)
+                                                }
+                                            >
+                                                Edit
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="btn-danger-sm"
+                                                onClick={() =>
+                                                    handleDeleteMaterial(material._id)
+                                                }
+                                            >
+                                                Delete
+                                            </button>
+                                        </div>
+
+                                        {previewId === material._id && (
+                                            <MaterialPreview material={material} />
+                                        )}
                                     </div>
                                 ))}
 
@@ -248,7 +402,7 @@ const Materials = () => {
                 </>
             )}
 
-        </div>
+        </AppLayout>
     );
 };
 

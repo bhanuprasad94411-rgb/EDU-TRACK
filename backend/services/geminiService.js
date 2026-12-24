@@ -38,7 +38,17 @@ const generateAIQuestions = async (topic, count = 5) => {
             contents: prompt
         });
 
-        const result = JSON.parse(response.text);
+        const rawText = (response.text || "").trim();
+        const cleanedText = rawText
+            .replace(/^```(?:json)?\s*/i, "")
+            .replace(/\s*```$/, "")
+            .trim();
+
+        const result = JSON.parse(cleanedText);
+
+        if (!result || !Array.isArray(result.questions)) {
+            throw new Error("Invalid JSON structure from Gemini AI");
+        }
 
         return result.questions;
 

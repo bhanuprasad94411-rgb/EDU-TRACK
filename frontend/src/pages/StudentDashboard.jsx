@@ -1,50 +1,28 @@
 
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import AppLayout from "../components/AppLayout";
 import "./Dashboard.css";
 
 const StudentDashboard = () => {
-    const { user, logout } = useAuth();
+    const { user } = useAuth();
     const navigate = useNavigate();
 
     return (
-        <div className="dashboard-container student-dashboard">
-
-            {/* Sidebar */}
-            <aside className="sidebar">
-                <h2>EduTrack</h2>
-
-                <nav>
-                    <p className="active">Dashboard</p>
-
-                    <p onClick={() => navigate("/student/materials")}>
-                        Learning Materials
-                    </p>
-
-                    <p onClick={() => navigate("/student/assessments")}>
-                        My Assessments
-                    </p>
-
-                    <p onClick={() => navigate("/student/analytics")}>
-                        Performance Analytics
-                    </p>
-                </nav>
-
-                <button onClick={logout}>Logout</button>
-            </aside>
-
-            {/* Main Content */}
-            <main className="dashboard-main">
-
-                <header className="dashboard-header">
-                    <div>
-                        <h1>Student Dashboard</h1>
-                        <p>Welcome back! Continue your learning journey.</p>
-                    </div>
-
-                    <span>Student</span>
-                </header>
-
+        <AppLayout
+            breadcrumb="Student / Overview"
+            title="Student Dashboard"
+            subtitle="Welcome back! Continue your learning journey."
+            actions={
+                <button
+                    type="button"
+                    className="btn-primary-sm"
+                    onClick={() => navigate("/student/courses")}
+                >
+                    Browse Courses
+                </button>
+            }
+        >
                 {/* Welcome Section */}
                 <section className="dashboard-welcome">
                     <h2>Hello, {user?.name || "Student"}! 👋</h2>
@@ -56,6 +34,19 @@ const StudentDashboard = () => {
 
                 {/* Dashboard Cards */}
                 <section className="student-dashboard-cards">
+
+                    <div
+                        className="student-feature-card"
+                        onClick={() => navigate("/student/courses")}
+                    >
+                        <div className="feature-icon">🎓</div>
+                        <h3>Browse & Enroll Courses</h3>
+                        <p>
+                            Explore available courses and enroll to unlock
+                            learning materials and assessments.
+                        </p>
+                        <button>Explore Courses →</button>
+                    </div>
 
                     <div
                         className="student-feature-card"
@@ -101,14 +92,13 @@ const StudentDashboard = () => {
                 {/* Learning Message */}
                 <section className="courses-section student-message">
                     <h2>Keep Learning!</h2>
-                    <p>
+                    <p className="helper-text">
                         Every assessment is an opportunity to improve.
                         Stay consistent and achieve your learning goals.
                     </p>
                 </section>
 
-            </main>
-        </div>
+        </AppLayout>
     );
 };
 

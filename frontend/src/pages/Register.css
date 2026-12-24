@@ -1,52 +1,51 @@
-
-* {
-    box-sizing: border-box;
-}
-
 .register-container {
     min-height: 100vh;
     display: flex;
     justify-content: center;
     align-items: center;
-    padding: 25px;
-    background: linear-gradient(135deg, #dbeafe, #eef2ff, #e0e7ff);
+    padding: 24px;
+    background: linear-gradient(135deg, #f5f3ff 0%, #e0e7ff 50%, #e0f2fe 100%);
 }
 
 .register-card {
     width: 100%;
     max-width: 450px;
-    padding: 38px;
-    background: white;
-    border-radius: 16px;
-    box-shadow: 0 10px 35px rgba(30, 64, 175, 0.12);
+    padding: 38px 36px;
+    background: #ffffff;
+    border: 1px solid #e0e7ff;
+    border-radius: 22px;
+    box-shadow: 0 20px 50px rgba(79, 70, 229, 0.12);
 }
 
 .register-card h1 {
     text-align: center;
-    color: #2563eb;
+    background: linear-gradient(135deg, #4f46e5, #0ea5e9);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
     font-size: 32px;
-    margin-bottom: 8px;
+    font-weight: 800;
+    margin-bottom: 6px;
 }
 
 .register-subtitle {
     text-align: center;
-    color: #64748b;
+    color: #636694;
     font-size: 13px;
-    margin-bottom: 28px;
+    margin-bottom: 24px;
 }
 
 .register-card h2 {
-    color: #1e293b;
+    color: #1e1b4b;
     text-align: center;
-    font-size: 23px;
-    margin-bottom: 10px;
+    font-size: 22px;
+    margin-bottom: 6px;
 }
 
 .register-card > p:not(.register-subtitle) {
-    color: #64748b;
+    color: #636694;
     text-align: center;
     font-size: 14px;
-    margin-bottom: 25px;
+    margin-bottom: 22px;
 }
 
 .register-card form {
@@ -56,68 +55,84 @@
 }
 
 .register-card label {
-    color: #334155;
-    font-size: 14px;
+    color: #1e1b4b;
+    font-size: 13px;
     font-weight: 600;
+    margin-top: 4px;
 }
 
 .register-card input {
     width: 100%;
     padding: 12px 14px;
-    border: 1px solid #cbd5e1;
-    border-radius: 7px;
+    border: 1px solid #c7d2fe;
+    border-radius: 12px;
     font-size: 14px;
+    color: #1e1b4b;
+    background: #f8f7ff;
     outline: none;
-    transition: 0.2s ease;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 
 .register-card input:focus {
-    border-color: #2563eb;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    border-color: #6366f1;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
 }
 
 .register-card form button {
-    margin-top: 12px;
+    margin-top: 14px;
     padding: 13px;
-    background: #2563eb;
-    color: white;
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    color: #ffffff;
     border: none;
-    border-radius: 7px;
+    border-radius: 12px;
     font-size: 15px;
-    font-weight: 600;
+    font-weight: 700;
     cursor: pointer;
-    transition: 0.3s ease;
+    box-shadow: 0 8px 20px rgba(99, 102, 241, 0.3);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.register-card form button:hover {
-    background: #1d4ed8;
+.register-card form button:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px rgba(99, 102, 241, 0.38);
 }
 
 .register-card form button:disabled {
-    background: #93c5fd;
+    opacity: 0.6;
     cursor: not-allowed;
 }
 
 .register-error {
-    color: #dc2626;
+    color: #be123c;
+    background: #ffe4e6;
+    border: 1px solid #fecdd3;
+    padding: 10px 12px;
+    border-radius: 10px;
     font-size: 13px;
+    font-weight: 600;
 }
 
 .register-success {
-    color: #15803d;
+    color: #0369a1;
+    background: #e0f2fe;
+    border: 1px solid #bae6fd;
+    padding: 10px 12px;
+    border-radius: 10px;
     font-size: 13px;
+    font-weight: 600;
 }
 
 .register-login-link {
     text-align: center;
-    margin-top: 23px;
-    color: #64748b;
+    margin-top: 22px;
+    color: #636694;
     font-size: 14px;
 }
 
 .register-login-link a {
-    color: #2563eb;
-    font-weight: 600;
+    color: #6366f1;
+    font-weight: 700;
     text-decoration: none;
 }
 
@@ -127,6 +142,6 @@
 
 @media (max-width: 500px) {
     .register-card {
-        padding: 25px 20px;
+        padding: 28px 20px;
     }
 }

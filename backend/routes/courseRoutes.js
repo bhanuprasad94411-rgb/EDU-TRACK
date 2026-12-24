@@ -6,7 +6,9 @@ const router = express.Router();
 const {
     createCourse,
     getAllCourses,
-    enrollCourse
+    enrollCourse,
+    getEnrollmentRequests,
+    reviewEnrollmentRequest
 } = require("../controllers/courseController");
 
 const {
@@ -29,7 +31,23 @@ router.post(
     createCourse
 );
 
-// Enroll course - Student only
+// View pending enrollment requests - Instructor only
+router.get(
+    "/enrollment-requests",
+    authenticateUser,
+    authorizeRoles("instructor"),
+    getEnrollmentRequests
+);
+
+// Approve or reject enrollment request - Instructor only
+router.patch(
+    "/:courseId/enrollments/:studentId",
+    authenticateUser,
+    authorizeRoles("instructor"),
+    reviewEnrollmentRequest
+);
+
+// Enroll course (submits request for instructor approval) - Student only
 router.post(
     "/:courseId/enroll",
     authenticateUser,

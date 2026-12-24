@@ -1,11 +1,12 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import AppLayout from "../components/AppLayout";
 import API from "../services/api";
 import "./Dashboard.css";
 
 const AdminDashboard = () => {
-    const { user, logout } = useAuth();
+    const { logout } = useAuth();
 
     const [statistics, setStatistics] = useState(null);
     const [users, setUsers] = useState([]);
@@ -63,6 +64,13 @@ const AdminDashboard = () => {
                         : item
                 )
             );
+
+            try {
+                const statsResponse = await API.get("/admin/dashboard");
+                setStatistics(statsResponse.data.statistics);
+            } catch {
+                // Keep existing stats if refresh fails
+            }
 
             setMessage("User role updated successfully!");
         } catch (err) {
@@ -126,78 +134,50 @@ const AdminDashboard = () => {
 
     if (loading) {
         return (
-            <div className="admin-loading">
-                <p>Loading admin dashboard...</p>
-            </div>
+            <AppLayout
+                breadcrumb="Admin / Platform Overview"
+                title="Admin Dashboard"
+                subtitle="Monitor platform activity and manage registered users."
+            >
+                <div className="courses-section">
+                    <p className="helper-text">Loading admin dashboard...</p>
+                </div>
+            </AppLayout>
         );
     }
 
     if (error && !statistics) {
         return (
-            <div className="admin-loading">
-                <p className="error-message">{error}</p>
-                <button onClick={logout}>Logout</button>
-            </div>
+            <AppLayout
+                breadcrumb="Admin / Platform Overview"
+                title="Admin Dashboard"
+            >
+                <div className="courses-section">
+                    <p className="error-message">{error}</p>
+                    <div className="card-actions-row">
+                        <button type="button" className="btn-secondary-sm" onClick={logout}>
+                            Logout
+                        </button>
+                    </div>
+                </div>
+            </AppLayout>
         );
     }
 
     return (
-        <div className="admin-dashboard">
-
-            {/* Sidebar */}
-            <aside className="admin-sidebar">
-                <h2>EduTrack</h2>
-
-                <p className="admin-sidebar-label">ADMINISTRATION</p>
-
-                <nav>
-                    <a href="#overview" className="admin-nav-active">
-                        <span>📊</span> Overview
-                    </a>
-
-                    <a href="#users">
-                        <span>👥</span> User Management
-                    </a>
-                </nav>
-
-                <div className="admin-sidebar-bottom">
-                    <p>{user?.name || "Administrator"}</p>
-                    <span>Administrator</span>
-                    <button onClick={logout}>Logout</button>
-                </div>
-            </aside>
-
-            {/* Main Content */}
-            <main className="admin-main">
-
-                <header className="admin-header">
-                    <div>
-                        <p className="admin-breadcrumb">
-                            EduTrack / Administration
-                        </p>
-                        <h1>Admin Dashboard</h1>
-                        <p>
-                            Monitor platform activity and manage registered users.
-                        </p>
-                    </div>
-
-                    <div className="admin-header-profile">
-                        <span className="admin-profile-icon">A</span>
-                        <div>
-                            <strong>{user?.name || "Admin"}</strong>
-                            <p>Administrator</p>
-                        </div>
-                    </div>
-                </header>
-
+        <AppLayout
+            breadcrumb="EduTrack / Administration"
+            title="Admin Dashboard"
+            subtitle="Monitor platform activity and manage registered users."
+        >
                 {error && (
-                    <div className="admin-alert admin-alert-error">
+                    <div className="admin-alert-error">
                         {error}
                     </div>
                 )}
 
                 {message && (
-                    <div className="admin-alert admin-alert-success">
+                    <div className="admin-alert-success">
                         {message}
                     </div>
                 )}
@@ -358,8 +338,7 @@ const AdminDashboard = () => {
                     </p>
                 </section>
 
-            </main>
-        </div>
+        </AppLayout>
     );
 };
 

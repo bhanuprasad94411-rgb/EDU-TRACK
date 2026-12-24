@@ -1,15 +1,21 @@
 
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import AppLayout from "../components/AppLayout";
+import MaterialPreview from "../components/MaterialPreview";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import "./Dashboard.css";
 
 const StudentMaterials = () => {
     const { user } = useAuth();
+    const navigate = useNavigate();
+    const currentUserId = user?._id || user?.id;
 
     const [courses, setCourses] = useState([]);
     const [selectedCourse, setSelectedCourse] = useState("");
     const [materials, setMaterials] = useState([]);
+    const [previewId, setPreviewId] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
@@ -27,7 +33,7 @@ const StudentMaterials = () => {
                                 ? student
                                 : student._id;
 
-                        return studentId === user?._id;
+                        return currentUserId && studentId === currentUserId;
                     })
                 );
 
@@ -43,7 +49,7 @@ const StudentMaterials = () => {
         };
 
         fetchEnrolledCourses();
-    }, [user?._id]);
+    }, [currentUserId]);
 
     const handleCourseChange = async (courseId) => {
         setSelectedCourse(courseId);
@@ -64,19 +70,24 @@ const StudentMaterials = () => {
     };
 
     if (loading) {
-        return <p>Loading learning materials...</p>;
+        return (
+            <AppLayout
+                breadcrumb="Student / Learning Materials"
+                title="Learning Materials"
+            >
+                <div className="courses-section">
+                    <p className="helper-text">Loading learning materials...</p>
+                </div>
+            </AppLayout>
+        );
     }
 
     return (
-        <div className="materials-page">
-
-            <header className="dashboard-header">
-                <div>
-                    <h1>Learning Materials</h1>
-                    <p>Welcome, {user?.name}</p>
-                </div>
-                <span>Student</span>
-            </header>
+        <AppLayout
+            breadcrumb="Student / Learning Materials"
+            title="Learning Materials"
+            subtitle="Access notes, PDFs, videos, and resources for your enrolled courses."
+        >
 
             {error && (
                 <p className="error-message">{error}</p>
@@ -86,9 +97,19 @@ const StudentMaterials = () => {
                 <h2>My Enrolled Courses</h2>
 
                 {courses.length === 0 ? (
-                    <p>
-                        You are not enrolled in any courses yet.
-                    </p>
+                    <div>
+                        <p>
+                            You are not enrolled in any courses yet.
+                        </p>
+                        <button
+                            type="button"
+                            className="btn-primary-sm"
+                            style={{ marginTop: "12px" }}
+                            onClick={() => navigate("/student/courses")}
+                        >
+                            Browse & Enroll in Courses →
+                        </button>
+                    </div>
                 ) : (
                     <select
                         value={selectedCourse}
@@ -137,13 +158,34 @@ const StudentMaterials = () => {
                                             "Instructor"}
                                     </p>
 
-                                    <a
-                                        href={material.resourceUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                    >
-                                        Open Material
-                                    </a>
+                                    <div className="card-actions-row">
+                                        <button
+                                            type="button"
+                                            className="btn-primary-sm"
+                                            onClick={() =>
+                                                setPreviewId(
+                                                    previewId === material._id
+                                                        ? null
+                                                        : material._id
+                                                )
+                                            }
+                                        >
+                                            {previewId === material._id
+                                                ? "Hide Preview"
+                                                : "Preview"}
+                                        </button>
+                                        <a
+                                            href={material.resourceUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                        >
+                                            Open Material ↗
+                                        </a>
+                                    </div>
+
+                                    {previewId === material._id && (
+                                        <MaterialPreview material={material} />
+                                    )}
                                 </div>
                             ))}
                         </div>
@@ -151,7 +193,7 @@ const StudentMaterials = () => {
                 </section>
             )}
 
-        </div>
+        </AppLayout>
     );
 };
 

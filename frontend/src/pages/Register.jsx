@@ -91,11 +91,11 @@ const Register = () => {
                     <label>Password</label>
                     <input
                         type="password"
-                        placeholder="Create a password"
+                        placeholder="Create a password (min. 8 characters)"
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         required
-                        minLength={6}
+                        minLength={8}
                     />
 
                     <label>Confirm Password</label>
@@ -105,7 +105,7 @@ const Register = () => {
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         required
-                        minLength={6}
+                        minLength={8}
                     />
 
                     {error && (

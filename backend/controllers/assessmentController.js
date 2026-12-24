@@ -162,12 +162,51 @@ const getStudentAssessments = async (req, res) => {
             isPublished: true
         })
             .select("-questions")
-            .populate("course", "title category");
+            .populate("course", "title category")
+            .sort({ createdAt: -1 });
+
+        const assessmentIds = assessments.map(a => a._id);
+        const submissions = await Submission.find({
+            student: req.user.id,
+            assessment: { $in: assessmentIds }
+        }).select("assessment startedAt expiresAt submittedAt resultReleased score totalMarks percentage");
+
+        const submissionMap = new Map(
+            submissions.map(sub => [sub.assessment.toString(), sub])
+        );
+
+        const now = new Date();
+        const enrichedAssessments = assessments.map(assessment => {
+            const sub = submissionMap.get(assessment._id.toString());
+            let attemptStatus = "not_started";
+
+            if (sub) {
+                if (sub.submittedAt) {
+                    attemptStatus = "submitted";
+                } else if (now > sub.expiresAt) {
+                    attemptStatus = "expired";
+                } else {
+                    attemptStatus = "in_progress";
+                }
+            }
+
+            return {
+                ...assessment.toObject(),
+                attemptStatus,
+                resultReleased: sub ? Boolean(sub.resultReleased) : false,
+                submittedAt: sub ? sub.submittedAt : null,
+                expiresAt: sub ? sub.expiresAt : null,
+                ...(sub && sub.resultReleased && {
+                    score: sub.score,
+                    percentage: Number((sub.percentage ?? 0).toFixed(2))
+                })
+            };
+        });
 
         res.status(200).json({
             success: true,
-            count: assessments.length,
-            assessments
+            count: enrichedAssessments.length,
+            assessments: enrichedAssessments
         });
 
     } catch (error) {
@@ -196,10 +235,54 @@ const getInstructorAssessments = async (req, res) => {
             .populate("course", "title")
             .sort({ createdAt: -1 });
 
+        const assessmentIds = assessments.map(a => a._id);
+        const submissions = await Submission.find({
+            assessment: { $in: assessmentIds }
+        }).select("assessment submittedAt resultReleased");
+
+        const statsMap = new Map();
+        submissions.forEach(sub => {
+            const key = sub.assessment.toString();
+            if (!statsMap.has(key)) {
+                statsMap.set(key, {
+                    totalAttempts: 0,
+                    submittedCount: 0,
+                    releasedCount: 0
+                });
+            }
+            const stat = statsMap.get(key);
+            stat.totalAttempts++;
+            if (sub.submittedAt) {
+                stat.submittedCount++;
+                if (sub.resultReleased) {
+                    stat.releasedCount++;
+                }
+            }
+        });
+
+        const enrichedAssessments = assessments.map(assessment => {
+            const stat = statsMap.get(assessment._id.toString()) || {
+                totalAttempts: 0,
+                submittedCount: 0,
+                releasedCount: 0
+            };
+
+            return {
+                ...assessment.toObject(),
+                questionCount: assessment.questions?.length || 0,
+                totalAttempts: stat.totalAttempts,
+                submittedCount: stat.submittedCount,
+                releasedCount: stat.releasedCount,
+                allResultsReleased:
+                    stat.submittedCount > 0 &&
+                    stat.releasedCount === stat.submittedCount
+            };
+        });
+
         res.status(200).json({
             success: true,
-            count: assessments.length,
-            assessments
+            count: enrichedAssessments.length,
+            assessments: enrichedAssessments
         });
 
     } catch (error) {
@@ -246,7 +329,9 @@ const submitAssessment = async (req, res) => {
             });
         }
 
-        if (new Date() > submission.expiresAt) {
+        // Allow a short grace period for automatic timer submissions
+        const GRACE_PERIOD_MS = 15 * 1000;
+        if (new Date().getTime() > submission.expiresAt.getTime() + GRACE_PERIOD_MS) {
             return res.status(400).json({
                 success: false,
                 message: "Assessment time has expired"
@@ -319,8 +404,9 @@ const submitAssessment = async (req, res) => {
         submission.answers = savedAnswers;
         submission.score = score;
         submission.totalMarks = assessment.totalMarks;
-        submission.percentage =
-            (score / assessment.totalMarks) * 100;
+        submission.percentage = assessment.totalMarks > 0
+            ? Number(((score / assessment.totalMarks) * 100).toFixed(2))
+            : 0;
         submission.submittedAt = new Date();
 
         await submission.save();
@@ -428,7 +514,7 @@ const getStudentResult = async (req, res) => {
                 assessmentTitle: submission.assessment.title,
                 score: submission.score,
                 totalMarks: submission.totalMarks,
-                percentage: submission.percentage,
+                percentage: Number((submission.percentage ?? 0).toFixed(2)),
                 submittedAt: submission.submittedAt,
                 status: submission.percentage >= 50
                     ? "Passed"
@@ -628,6 +714,75 @@ const startAssessment = async (req, res) => {
         });
     }
 };
+const getAssessmentSubmissions = async (req, res) => {
+    try {
+        const { assessmentId } = req.params;
+
+        const assessment = await Assessment.findById(assessmentId)
+            .populate("course", "title instructor");
+
+        if (!assessment) {
+            return res.status(404).json({
+                success: false,
+                message: "Assessment not found"
+            });
+        }
+
+        if (assessment.course.instructor.toString() !== req.user.id) {
+            return res.status(403).json({
+                success: false,
+                message: "You are not authorized to view these submissions"
+            });
+        }
+
+        const submissions = await Submission.find({
+            assessment: assessmentId
+        })
+            .populate("student", "name email")
+            .sort({ submittedAt: -1, startedAt: -1 });
+
+        const now = new Date();
+        const formattedSubmissions = submissions.map(sub => {
+            let status = "In Progress";
+            if (sub.submittedAt) {
+                status = "Submitted";
+            } else if (now > sub.expiresAt) {
+                status = "Expired";
+            }
+
+            return {
+                _id: sub._id,
+                student: sub.student,
+                startedAt: sub.startedAt,
+                expiresAt: sub.expiresAt,
+                submittedAt: sub.submittedAt,
+                status,
+                score: sub.submittedAt ? sub.score : null,
+                totalMarks: sub.totalMarks,
+                percentage: sub.submittedAt
+                    ? Number((sub.percentage ?? 0).toFixed(2))
+                    : null,
+                resultReleased: Boolean(sub.resultReleased)
+            };
+        });
+
+        res.status(200).json({
+            success: true,
+            assessmentTitle: assessment.title,
+            courseTitle: assessment.course.title,
+            count: formattedSubmissions.length,
+            submissions: formattedSubmissions
+        });
+    } catch (error) {
+        console.error("Get assessment submissions error:", error);
+
+        res.status(500).json({
+            success: false,
+            message: "Unable to fetch assessment submissions"
+        });
+    }
+};
+
 module.exports = {
     createAssessment,
     getInstructorAssessments,
@@ -637,5 +792,6 @@ module.exports = {
     submitAssessment,
     releaseAssessmentResults,
     getStudentResult,
-    getStudentAnalytics
+    getStudentAnalytics,
+    getAssessmentSubmissions
 };

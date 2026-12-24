@@ -38,6 +38,13 @@ const courseSchema = new mongoose.Schema(
             }
         ],
 
+        pendingEnrollments: [
+            {
+                type: mongoose.Schema.Types.ObjectId,
+                ref: "User"
+            }
+        ],
+
         isActive: {
             type: Boolean,
             default: true

@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import AppLayout from "../components/AppLayout";
 import API from "../services/api";
 import "./Dashboard.css";
 
@@ -31,37 +32,42 @@ const StudentAnalytics = () => {
 
     if (loading) {
         return (
-            <div className="dashboard-main">
-                <p>Loading performance analytics...</p>
-            </div>
+            <AppLayout breadcrumb="Student / Analytics" title="My Performance Analytics">
+                <div className="courses-section">
+                    <p className="helper-text">Loading performance analytics...</p>
+                </div>
+            </AppLayout>
         );
     }
 
     if (error) {
         return (
-            <div className="dashboard-main">
-                <h2>Analytics</h2>
-                <p className="error-message">{error}</p>
-            </div>
+            <AppLayout breadcrumb="Student / Analytics" title="My Performance Analytics">
+                <div className="courses-section">
+                    <p className="error-message">{error}</p>
+                </div>
+            </AppLayout>
         );
     }
 
     return (
-        <div className="dashboard-main">
-            <header className="dashboard-header">
-                <div>
-                    <h1>My Performance Analytics</h1>
-                    <p>Track your learning progress.</p>
+        <AppLayout
+            breadcrumb="Student / Analytics"
+            title="My Performance Analytics"
+            subtitle="Track topic-wise mastery and focus on areas needing improvement."
+        >
+            <section className="dashboard-stats">
+                <div className="stat-card">
+                    <h3>{analytics.totalAssessments || 0}</h3>
+                    <p>Completed Assessments</p>
                 </div>
-                <span>Student</span>
-            </header>
-
-            <section className="courses-section">
-                <h2>Overall Performance</h2>
-
-                <div className="course-card">
-                    <h3>Completed Assessments</h3>
-                    <h1>{analytics.totalAssessments || 0}</h1>
+                <div className="stat-card">
+                    <h3>{analytics.topicAnalytics.length}</h3>
+                    <p>Topics Tracked</p>
+                </div>
+                <div className="stat-card">
+                    <h3>{analytics.recommendations.length}</h3>
+                    <p>Topics to Revise</p>
                 </div>
             </section>
 
@@ -69,30 +75,41 @@ const StudentAnalytics = () => {
                 <h2>Topic-wise Performance</h2>
 
                 {analytics.topicAnalytics.length === 0 ? (
-                    <p>No released assessment data available yet.</p>
+                    <p className="helper-text">No released assessment data available yet.</p>
                 ) : (
                     analytics.topicAnalytics.map((item) => (
                         <div className="course-card" key={item.topic}>
-                            <h3>{item.topic}</h3>
+                            <div className="courses-heading" style={{ marginBottom: 4 }}>
+                                <h3>{item.topic}</h3>
+                                <span
+                                    className={`status-pill ${
+                                        item.percentage >= 75
+                                            ? "status-approved"
+                                            : item.percentage >= 50
+                                                ? "status-in_progress"
+                                                : "status-rejected"
+                                    }`}
+                                >
+                                    {item.percentage}%
+                                </span>
+                            </div>
 
                             <p>
-                                Correct Answers: {item.correct}
+                                Correct: {item.correct} • Attempted: {item.attempted} • Total Questions: {item.totalQuestions}
                             </p>
 
-                            <p>
-                                Attempted: {item.attempted}
-                            </p>
-
-                            <p>
-                                Total Questions: {item.totalQuestions}
-                            </p>
-
-                            <h3>{item.percentage}%</h3>
-
-                            <progress
-                                value={item.percentage}
-                                max="100"
-                            />
+                            <div className="et-progress-track">
+                                <div
+                                    className={`et-progress-fill ${
+                                        item.percentage >= 75
+                                            ? "good"
+                                            : item.percentage >= 50
+                                                ? "mid"
+                                                : "weak"
+                                    }`}
+                                    style={{ width: `${Math.min(100, Math.max(0, item.percentage))}%` }}
+                                />
+                            </div>
                         </div>
                     ))
                 )}
@@ -102,19 +119,21 @@ const StudentAnalytics = () => {
                 <h2>Personalized Recommendations</h2>
 
                 {analytics.recommendations.length === 0 ? (
-                    <p>
+                    <p className="success-message">
                         Great work! No weak topics identified.
                     </p>
                 ) : (
-                    analytics.recommendations.map((item) => (
-                        <div className="course-card" key={item.topic}>
-                            <h3>{item.topic}</h3>
-                            <p>{item.message}</p>
-                        </div>
-                    ))
+                    <div className="course-grid">
+                        {analytics.recommendations.map((item) => (
+                            <div className="recommendation-card" key={item.topic}>
+                                <h3>{item.topic}</h3>
+                                <p>{item.message}</p>
+                            </div>
+                        ))}
+                    </div>
                 )}
             </section>
-        </div>
+        </AppLayout>
     );
 };
 

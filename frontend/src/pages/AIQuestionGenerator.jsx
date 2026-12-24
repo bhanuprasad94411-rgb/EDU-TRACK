@@ -1,11 +1,13 @@
 
 import { useEffect, useState } from "react";
+import AppLayout from "../components/AppLayout";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import "./Dashboard.css";
 
 const AIQuestionGenerator = () => {
     const { user } = useAuth();
+    const currentUserId = user?._id || user?.id;
 
     const [courses, setCourses] = useState([]);
     const [selectedCourse, setSelectedCourse] = useState("");
@@ -20,7 +22,14 @@ const AIQuestionGenerator = () => {
         const fetchCourses = async () => {
             try {
                 const response = await API.get("/courses");
-                const courseList = response.data.courses || [];
+                const allCourses = response.data.courses || [];
+                const courseList = allCourses.filter((course) => {
+                    const instructorId =
+                        typeof course.instructor === "object"
+                            ? course.instructor?._id
+                            : course.instructor;
+                    return currentUserId && instructorId === currentUserId;
+                });
 
                 setCourses(courseList);
 
@@ -33,7 +42,27 @@ const AIQuestionGenerator = () => {
         };
 
         fetchCourses();
-    }, []);
+    }, [currentUserId]);
+
+    const handleQuestionStatus = async (questionId, status) => {
+        setError("");
+        setMessage("");
+
+        try {
+            await API.patch(`/questions/${questionId}/status`, { status });
+            setQuestions((prev) =>
+                prev.map((q) =>
+                    q._id === questionId ? { ...q, status } : q
+                )
+            );
+            setMessage(`Question ${status} successfully!`);
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to update question status."
+            );
+        }
+    };
 
     const handleGenerate = async (e) => {
         e.preventDefault();
@@ -62,15 +91,35 @@ const AIQuestionGenerator = () => {
         }
     };
 
+    const handleApproveAll = async () => {
+        const pendingQuestions = questions.filter((q) => q.status !== "approved");
+        if (pendingQuestions.length === 0) return;
+
+        setError("");
+        setMessage("");
+
+        try {
+            await Promise.all(
+                pendingQuestions.map((q) =>
+                    API.patch(`/questions/${q._id}/status`, { status: "approved" })
+                )
+            );
+            setQuestions((prev) => prev.map((q) => ({ ...q, status: "approved" })));
+            setMessage(`Approved ${pendingQuestions.length} generated questions!`);
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to approve all generated questions."
+            );
+        }
+    };
+
     return (
-        <div className="dashboard-main">
-            <header className="dashboard-header">
-                <div>
-                    <h1>AI Question Generator</h1>
-                    <p>Welcome, {user.name}!</p>
-                </div>
-                <span>Instructor</span>
-            </header>
+        <AppLayout
+            breadcrumb="Instructor / AI Generator"
+            title="AI Question Generator"
+            subtitle="Generate multiple-choice questions with Gemini AI and review them inline."
+        >
 
             {message && <p className="success-message">{message}</p>}
             {error && <p className="error-message">{error}</p>}
@@ -103,11 +152,11 @@ const AIQuestionGenerator = () => {
                         required
                     />
 
-                    <label>Number of Questions (1–10)</label>
+                    <label>Number of Questions (1–20)</label>
                     <input
                         type="number"
                         min="1"
-                        max="10"
+                        max="20"
                         value={count}
                         onChange={(e) => setCount(e.target.value)}
                         required
@@ -121,7 +170,21 @@ const AIQuestionGenerator = () => {
 
             {questions.length > 0 && (
                 <section className="courses-section">
-                    <h2>Generated Questions</h2>
+                    <div className="courses-heading">
+                        <div>
+                            <h2>Generated Questions ({questions.length})</h2>
+                            <p>Review carefully and approve the questions you want to use in assessments.</p>
+                        </div>
+                        {questions.some((q) => q.status !== "approved") && (
+                            <button
+                                type="button"
+                                className="btn-primary-sm"
+                                onClick={handleApproveAll}
+                            >
+                                Approve All
+                            </button>
+                        )}
+                    </div>
 
                     {questions.map((question, index) => (
                         <div className="course-card" key={question._id}>
@@ -133,18 +196,59 @@ const AIQuestionGenerator = () => {
                                 </p>
                             ))}
 
+                            <p>
+                                <strong>Correct Answer:</strong>{" "}
+                                Option {question.correctAnswer + 1} (
+                                {question.options[question.correctAnswer]})
+                            </p>
                             <p><strong>Topic:</strong> {question.topic}</p>
                             <p><strong>Source:</strong> {question.source}</p>
-                            <p><strong>Status:</strong> {question.status}</p>
+                            <p>
+                                <strong>Status:</strong>{" "}
+                                <span className={`status-pill status-${question.status}`}>
+                                    {question.status}
+                                </span>
+                            </p>
                             <p>
                                 <strong>Explanation:</strong>{" "}
                                 {question.explanation}
                             </p>
+
+                            <div className="card-actions-row">
+                                {question.status !== "approved" && (
+                                    <button
+                                        type="button"
+                                        className="btn-primary-sm"
+                                        onClick={() =>
+                                            handleQuestionStatus(
+                                                question._id,
+                                                "approved"
+                                            )
+                                        }
+                                    >
+                                        Approve
+                                    </button>
+                                )}
+                                {question.status !== "rejected" && (
+                                    <button
+                                        type="button"
+                                        className="btn-danger-sm"
+                                        onClick={() =>
+                                            handleQuestionStatus(
+                                                question._id,
+                                                "rejected"
+                                            )
+                                        }
+                                    >
+                                        Reject
+                                    </button>
+                                )}
+                            </div>
                         </div>
                     ))}
                 </section>
             )}
-        </div>
+        </AppLayout>
     );
 };
 

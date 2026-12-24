@@ -4,7 +4,9 @@ const router = express.Router();
 
 const {
     addMaterial,
-    getCourseMaterials
+    getCourseMaterials,
+    updateMaterial,
+    deleteMaterial
 } = require("../controllers/materialController");
 
 const {
@@ -25,6 +27,22 @@ router.get(
     "/:courseId",
     authenticateUser,
     getCourseMaterials
+);
+
+// Instructor updates course material
+router.put(
+    "/:materialId",
+    authenticateUser,
+    authorizeRoles("instructor"),
+    updateMaterial
+);
+
+// Instructor deletes course material
+router.delete(
+    "/:materialId",
+    authenticateUser,
+    authorizeRoles("instructor"),
+    deleteMaterial
 );
 
 module.exports = router;

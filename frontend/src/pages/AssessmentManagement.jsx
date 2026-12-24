@@ -1,16 +1,27 @@
 
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import AppLayout from "../components/AppLayout";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import "./Dashboard.css";
 
 const AssessmentManagement = () => {
     const { user } = useAuth();
+    const navigate = useNavigate();
+    const currentUserId = user?._id || user?.id;
 
     const [courses, setCourses] = useState([]);
     const [selectedCourse, setSelectedCourse] = useState("");
     const [questions, setQuestions] = useState([]);
+    const [questionCounts, setQuestionCounts] = useState({
+        approved: 0,
+        pending: 0,
+        rejected: 0
+    });
     const [assessments, setAssessments] = useState([]);
+    const [submissionsData, setSubmissionsData] = useState(null);
+    const [loadingSubmissions, setLoadingSubmissions] = useState(false);
     const [loading, setLoading] = useState(true);
     const [message, setMessage] = useState("");
     const [error, setError] = useState("");
@@ -19,7 +30,6 @@ const AssessmentManagement = () => {
         title: "",
         description: "",
         duration: 10,
-        totalMarks: 10,
         selectedQuestions: []
     });
 
@@ -27,7 +37,14 @@ const AssessmentManagement = () => {
         const fetchCourses = async () => {
             try {
                 const response = await API.get("/courses");
-                const courseList = response.data.courses || [];
+                const allCourses = response.data.courses || [];
+                const courseList = allCourses.filter((course) => {
+                    const instructorId =
+                        typeof course.instructor === "object"
+                            ? course.instructor?._id
+                            : course.instructor;
+                    return currentUserId && instructorId === currentUserId;
+                });
 
                 setCourses(courseList);
 
@@ -42,7 +59,7 @@ const AssessmentManagement = () => {
         };
 
         fetchCourses();
-    }, []);
+    }, [currentUserId]);
 
     useEffect(() => {
         if (!selectedCourse) return;
@@ -53,10 +70,16 @@ const AssessmentManagement = () => {
                     `/questions/course/${selectedCourse}`
                 );
 
-                const approvedQuestions = (
-                    response.data.questions || []
-                ).filter((question) => question.status === "approved");
+                const allQuestions = response.data.questions || [];
+                const approvedQuestions = allQuestions.filter(
+                    (question) => question.status === "approved"
+                );
 
+                setQuestionCounts({
+                    approved: approvedQuestions.length,
+                    pending: allQuestions.filter((q) => q.status === "pending").length,
+                    rejected: allQuestions.filter((q) => q.status === "rejected").length
+                });
                 setQuestions(approvedQuestions);
                 setAssessmentData((previous) => ({
                     ...previous,
@@ -116,7 +139,6 @@ const AssessmentManagement = () => {
                 description: assessmentData.description,
                 courseId: selectedCourse,
                 duration: Number(assessmentData.duration),
-                totalMarks: Number(assessmentData.totalMarks),
                 questionIds: assessmentData.selectedQuestions
             });
 
@@ -124,13 +146,12 @@ const AssessmentManagement = () => {
                 response.data.message || "Assessment created successfully!"
             );
             const listResponse = await API.get("/assessments/instructor");
-setAssessments(listResponse.data.assessments || []);
+            setAssessments(listResponse.data.assessments || []);
 
             setAssessmentData({
                 title: "",
                 description: "",
                 duration: 10,
-                totalMarks: 10,
                 selectedQuestions: []
             });
         } catch (err) {
@@ -181,6 +202,13 @@ const handleReleaseResults = async (assessmentId) => {
         setMessage(
             response.data.message || "Results released successfully!"
         );
+
+        const listResponse = await API.get("/assessments/instructor");
+        setAssessments(listResponse.data.assessments || []);
+
+        if (submissionsData?.assessmentId === assessmentId) {
+            handleViewSubmissions(assessmentId);
+        }
     } catch (err) {
         setError(
             err.response?.data?.message ||
@@ -189,15 +217,36 @@ const handleReleaseResults = async (assessmentId) => {
     }
 };
 
+const handleViewSubmissions = async (assessmentId) => {
+    setLoadingSubmissions(true);
+    setError("");
+
+    try {
+        const response = await API.get(
+            `/assessments/${assessmentId}/submissions`
+        );
+        setSubmissionsData({
+            assessmentId,
+            assessmentTitle: response.data.assessmentTitle,
+            courseTitle: response.data.courseTitle,
+            submissions: response.data.submissions || []
+        });
+    } catch (err) {
+        setError(
+            err.response?.data?.message ||
+            "Unable to load submissions."
+        );
+    } finally {
+        setLoadingSubmissions(false);
+    }
+};
+
     return (
-        <div className="dashboard-main">
-            <header className="dashboard-header">
-                <div>
-                    <h1>Assessment Management</h1>
-                    <p>Welcome, {user.name}!</p>
-                </div>
-                <span>Instructor</span>
-            </header>
+        <AppLayout
+            breadcrumb="Instructor / Assessments"
+            title="Assessment Management"
+            subtitle="Create assessments, publish tests, monitor submissions, and release results."
+        >
 
             {message && <p className="success-message">{message}</p>}
             {error && <p className="error-message">{error}</p>}
@@ -252,6 +301,7 @@ const handleReleaseResults = async (assessmentId) => {
                                     description: e.target.value
                                 })
                             }
+                            required
                         />
 
                         <label>Duration (minutes)</label>
@@ -268,24 +318,44 @@ const handleReleaseResults = async (assessmentId) => {
                             required
                         />
 
-                        <label>Total Marks</label>
-                        <input
-                            type="number"
-                            min="1"
-                            value={assessmentData.totalMarks}
-                            onChange={(e) =>
-                                setAssessmentData({
-                                    ...assessmentData,
-                                    totalMarks: e.target.value
-                                })
-                            }
-                            required
-                        />
+                        <p className="helper-text">
+                            Total Marks (1 mark per question):{" "}
+                            <strong>
+                                {assessmentData.selectedQuestions.length}
+                            </strong>
+                        </p>
 
                         <h3>Select Approved Questions</h3>
 
+                        <div className="info-banner">
+                            <span>
+                                Course questions:{" "}
+                                <strong>{questionCounts.approved} approved</strong> •{" "}
+                                {questionCounts.pending} pending •{" "}
+                                {questionCounts.rejected} rejected
+                            </span>
+                            <div className="card-actions-row" style={{ marginTop: 0 }}>
+                                <button
+                                    type="button"
+                                    className="btn-secondary-sm"
+                                    onClick={() => navigate("/instructor/questions")}
+                                >
+                                    Open Question Bank →
+                                </button>
+                                <button
+                                    type="button"
+                                    className="btn-secondary-sm"
+                                    onClick={() => navigate("/instructor/ai-generator")}
+                                >
+                                    ✦ Generate AI Questions
+                                </button>
+                            </div>
+                        </div>
+
                         {questions.length === 0 ? (
-                            <p>No approved questions available.</p>
+                            <p className="helper-text">
+                                No approved questions yet for this course. Approve pending questions in the Question Bank or generate more with AI.
+                            </p>
                         ) : (
                             questions.map((question) => (
                                 <label key={question._id}>
@@ -324,31 +394,147 @@ const handleReleaseResults = async (assessmentId) => {
                     assessments.map((assessment) => (
                         <div className="course-card" key={assessment._id}>
                             <h3>{assessment.title}</h3>
-                            <p>Status: {assessment.isPublished ? "Published" : "Draft"}</p>
+                            <p>{assessment.description}</p>
+                            <p>
+                                <strong>Course:</strong>{" "}
+                                {assessment.course?.title || "Course"}
+                            </p>
+                            <p>
+                                Duration: {assessment.duration} min • Questions:{" "}
+                                {assessment.questionCount ?? assessment.questions?.length ?? 0}{" "}
+                                • Total Marks: {assessment.totalMarks}
+                            </p>
+                            <p>
+                                Status:{" "}
+                                <span
+                                    className={`status-pill ${
+                                        assessment.isPublished
+                                            ? "status-approved"
+                                            : "status-pending"
+                                    }`}
+                                >
+                                    {assessment.isPublished ? "Published" : "Draft"}
+                                </span>
+                                {assessment.isPublished && (
+                                    <>
+                                        {" "}• Submitted:{" "}
+                                        {assessment.submittedCount ?? 0} /{" "}
+                                        {assessment.totalAttempts ?? 0} attempts •
+                                        Released: {assessment.releasedCount ?? 0}
+                                    </>
+                                )}
+                            </p>
 
-                            {!assessment.isPublished && (
-                                <button
-                                    onClick={() =>
-                                        handlePublishAssessment(assessment._id)
-                                    }
-                                >
-                                    Publish
-                                </button>
-                            )}
-                            {assessment.isPublished && (
-                                <button
-                                    onClick={() =>
-                                        handleReleaseResults(assessment._id)
-                                    }
-                                >
-                                    Release Results
-                                </button>
-                            )}
+                            <div className="card-actions-row">
+                                {!assessment.isPublished && (
+                                    <button
+                                        type="button"
+                                        className="btn-primary-sm"
+                                        onClick={() =>
+                                            handlePublishAssessment(assessment._id)
+                                        }
+                                    >
+                                        Publish
+                                    </button>
+                                )}
+                                {assessment.isPublished && (
+                                    <>
+                                        <button
+                                            type="button"
+                                            className="btn-primary-sm"
+                                            disabled={
+                                                assessment.submittedCount === 0 ||
+                                                assessment.allResultsReleased
+                                            }
+                                            onClick={() =>
+                                                handleReleaseResults(assessment._id)
+                                            }
+                                        >
+                                            {assessment.allResultsReleased
+                                                ? "All Results Released"
+                                                : "Release Results"}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn-secondary-sm"
+                                            onClick={() =>
+                                                handleViewSubmissions(assessment._id)
+                                            }
+                                        >
+                                            View Submissions
+                                        </button>
+                                    </>
+                                )}
+                            </div>
                         </div>
                     ))
                 )}
             </section>
-        </div>
+
+            {(loadingSubmissions || submissionsData) && (
+                <section className="courses-section">
+                    <div className="courses-heading">
+                        <div>
+                            <h2>
+                                Submissions:{" "}
+                                {submissionsData?.assessmentTitle || "Loading..."}
+                            </h2>
+                            {submissionsData?.courseTitle && (
+                                <p>Course: {submissionsData.courseTitle}</p>
+                            )}
+                        </div>
+                        <button
+                            type="button"
+                            className="btn-secondary-sm"
+                            onClick={() => setSubmissionsData(null)}
+                        >
+                            Close
+                        </button>
+                    </div>
+
+                    {loadingSubmissions ? (
+                        <p>Loading submissions...</p>
+                    ) : submissionsData.submissions.length === 0 ? (
+                        <p>No student attempts yet for this assessment.</p>
+                    ) : (
+                        <div className="admin-table-container">
+                            <table className="admin-users-table">
+                                <thead>
+                                    <tr>
+                                        <th>Student</th>
+                                        <th>Email</th>
+                                        <th>Status</th>
+                                        <th>Score</th>
+                                        <th>Submitted At</th>
+                                        <th>Released</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {submissionsData.submissions.map((sub) => (
+                                        <tr key={sub._id}>
+                                            <td>{sub.student?.name || "Unknown"}</td>
+                                            <td>{sub.student?.email || "-"}</td>
+                                            <td>{sub.status}</td>
+                                            <td>
+                                                {sub.score !== null
+                                                    ? `${sub.score} / ${sub.totalMarks} (${sub.percentage}%)`
+                                                    : "-"}
+                                            </td>
+                                            <td>
+                                                {sub.submittedAt
+                                                    ? new Date(sub.submittedAt).toLocaleString()
+                                                    : "-"}
+                                            </td>
+                                            <td>{sub.resultReleased ? "Yes" : "No"}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </section>
+            )}
+        </AppLayout>
     );
 };
 
