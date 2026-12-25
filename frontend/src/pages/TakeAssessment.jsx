@@ -3,7 +3,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppLayout from "../components/AppLayout";
 import API from "../services/api";
-import "./Dashboard.css";
+import "../styles/assessments.css";
 
 const TakeAssessment = () => {
     const { assessmentId } = useParams();

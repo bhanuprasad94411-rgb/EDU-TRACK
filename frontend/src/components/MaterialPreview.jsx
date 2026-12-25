@@ -1,4 +1,4 @@
-import "../pages/Dashboard.css";
+import "../styles/materials.css";
 
 const getYouTubeEmbedUrl = (url = "") => {
     try {

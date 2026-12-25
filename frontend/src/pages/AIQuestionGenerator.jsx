@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import AppLayout from "../components/AppLayout";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
-import "./Dashboard.css";
+import "../styles/questions.css";
 
 const AIQuestionGenerator = () => {
     const { user } = useAuth();

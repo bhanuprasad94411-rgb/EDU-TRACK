@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import AppLayout from "../components/AppLayout";
 import API from "../services/api";
-import "./Dashboard.css";
+import "../styles/analytics.css";
 
 const StudentAnalytics = () => {
     const [analytics, setAnalytics] = useState(null);

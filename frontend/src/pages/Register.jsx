@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../services/api";
-import "./Register.css";
+import eduTrackLogo from "../assets/edutrack-logo.jpg";
+import "../styles/auth.css";
 
 const Register = () => {
     const navigate = useNavigate();
@@ -57,6 +58,12 @@ const Register = () => {
     return (
         <div className="register-container">
             <div className="register-card">
+
+                <img
+                    src={eduTrackLogo}
+                    alt="EduTrack logo"
+                    className="auth-logo"
+                />
 
                 <h1>EduTrack</h1>
 

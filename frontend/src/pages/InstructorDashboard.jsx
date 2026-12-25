@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout";
 import API from "../services/api";
-import "./Dashboard.css";
+import "../styles/instructor.css";
 
 const InstructorDashboard = () => {
     const { user } = useAuth();

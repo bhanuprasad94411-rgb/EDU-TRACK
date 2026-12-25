@@ -1,0 +1,66 @@
+/* =========================================
+   INSTRUCTOR DASHBOARD & ENROLLMENT REQUESTS
+========================================= */
+
+.instructor-quick-actions {
+    display: flex;
+    flex-direction: column;
+}
+
+.instructor-action-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.instructor-action-grid button {
+    min-height: 82px;
+    padding: 18px;
+    background: var(--et-surface);
+    border: 1px solid var(--et-border);
+    border-radius: 16px;
+    color: var(--et-text);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+    box-shadow: var(--et-shadow-sm);
+    transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.instructor-action-grid button:hover {
+    background: var(--et-primary-soft);
+    border-color: #a5b4fc;
+    color: var(--et-primary);
+    transform: translateY(-2px);
+}
+
+.instructor-empty-state {
+    padding: 40px 20px;
+    text-align: center;
+    background: var(--et-surface-soft);
+    border: 1px dashed var(--et-border-strong);
+    border-radius: 16px;
+}
+
+.instructor-empty-state h3 {
+    color: var(--et-text);
+    margin-bottom: 6px;
+}
+
+.instructor-empty-state p {
+    color: var(--et-muted);
+    font-size: 13px;
+}
+
+@media (max-width: 1024px) {
+    .instructor-action-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .instructor-action-grid {
+        grid-template-columns: 1fr;
+    }
+}

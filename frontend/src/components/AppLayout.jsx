@@ -1,25 +1,27 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import "../pages/Dashboard.css";
+import eduTrackLogo from "../assets/edutrack-logo.jpg";
+import "../styles/common.css";
+import "../styles/layout.css";
 
 const NAV_BY_ROLE = {
     student: [
-        { path: "/student", label: "Overview", icon: "⌂", exact: true },
-        { path: "/student/courses", label: "Browse Courses", icon: "⊞" },
-        { path: "/student/materials", label: "Learning Materials", icon: "▤" },
-        { path: "/student/assessments", label: "My Assessments", icon: "✎" },
-        { path: "/student/analytics", label: "Analytics", icon: "◔" }
+        { path: "/student", label: "Overview", mobileLabel: "Home", icon: "⌂", exact: true },
+        { path: "/student/courses", label: "Browse Courses", mobileLabel: "Courses", icon: "⊞" },
+        { path: "/student/materials", label: "Learning Materials", mobileLabel: "Materials", icon: "▤" },
+        { path: "/student/assessments", label: "My Assessments", mobileLabel: "Tests", icon: "✎" },
+        { path: "/student/analytics", label: "Analytics", mobileLabel: "Stats", icon: "◔" }
     ],
     instructor: [
-        { path: "/instructor", label: "Overview", icon: "⌂", exact: true },
-        { path: "/instructor/materials", label: "Learning Materials", icon: "▤" },
-        { path: "/instructor/questions", label: "Question Bank", icon: "◈" },
-        { path: "/instructor/ai-generator", label: "AI Generator", icon: "✦" },
-        { path: "/instructor/assessments", label: "Assessments", icon: "✎" }
+        { path: "/instructor", label: "Overview", mobileLabel: "Home", icon: "⌂", exact: true },
+        { path: "/instructor/materials", label: "Learning Materials", mobileLabel: "Materials", icon: "▤" },
+        { path: "/instructor/questions", label: "Question Bank", mobileLabel: "Questions", icon: "◈" },
+        { path: "/instructor/ai-generator", label: "AI Generator", mobileLabel: "AI Gen", icon: "✦" },
+        { path: "/instructor/assessments", label: "Assessments", mobileLabel: "Tests", icon: "✎" }
     ],
     admin: [
-        { path: "/admin", label: "Platform Overview", icon: "⌂", exact: true },
-        { path: "/admin#users", label: "User Management", icon: "☺", hash: "#users" }
+        { path: "/admin", label: "Platform Overview", mobileLabel: "Overview", icon: "⌂", exact: true },
+        { path: "/admin#users", label: "User Management", mobileLabel: "Users", icon: "☺", hash: "#users" }
     ]
 };
 
@@ -76,9 +78,43 @@ const AppLayout = ({ title, subtitle, breadcrumb, actions, children }) => {
 
     return (
         <div className="et-shell">
+            {/* Mobile-only compact top bar (Option A) */}
+            <header className="et-mobile-topbar">
+                <div className="et-mobile-brand" onClick={() => navigate(`/${role}`)}>
+                    <span className="et-mobile-logo-wrap">
+                        <img
+                            src={eduTrackLogo}
+                            alt="EduTrack logo"
+                            className="et-brand-logo"
+                        />
+                    </span>
+                    <strong>EduTrack</strong>
+                </div>
+                <div className="et-mobile-actions">
+                    <span className="et-mobile-avatar" title={user?.name || role}>
+                        {getInitials(user?.name)}
+                    </span>
+                    <button
+                        type="button"
+                        className="et-mobile-logout"
+                        onClick={logout}
+                        aria-label="Logout"
+                    >
+                        Logout
+                    </button>
+                </div>
+            </header>
+
+            {/* Desktop sidebar (unchanged on > 820px) */}
             <aside className="et-sidebar">
                 <div className="et-brand" onClick={() => navigate(`/${role}`)}>
-                    <span className="et-brand-mark">E</span>
+                    <span className="et-brand-mark et-brand-logo-wrap">
+                        <img
+                            src={eduTrackLogo}
+                            alt="EduTrack logo"
+                            className="et-brand-logo"
+                        />
+                    </span>
                     <div>
                         <div className="et-brand-name">EduTrack</div>
                         <div className="et-brand-sub">{ROLE_LABELS[role]}</div>
@@ -128,6 +164,25 @@ const AppLayout = ({ title, subtitle, breadcrumb, actions, children }) => {
 
                 <div className="et-content">{children}</div>
             </main>
+
+            {/* Mobile-only sticky bottom tab bar (Option A) */}
+            <nav className="et-bottom-nav" aria-label="Mobile navigation">
+                {navItems.map((item) => (
+                    <button
+                        key={item.path}
+                        type="button"
+                        className={`et-bottom-tab ${isItemActive(item) ? "active" : ""}`}
+                        onClick={() => handleNavClick(item)}
+                    >
+                        <span className="et-bottom-icon" aria-hidden="true">
+                            {item.icon}
+                        </span>
+                        <span className="et-bottom-label">
+                            {item.mobileLabel || item.label}
+                        </span>
+                    </button>
+                ))}
+            </nav>
         </div>
     );
 };

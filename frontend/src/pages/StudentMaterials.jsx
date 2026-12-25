@@ -5,7 +5,7 @@ import AppLayout from "../components/AppLayout";
 import MaterialPreview from "../components/MaterialPreview";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
-import "./Dashboard.css";
+import "../styles/materials.css";
 
 const StudentMaterials = () => {
     const { user } = useAuth();

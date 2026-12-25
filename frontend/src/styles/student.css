@@ -1,0 +1,78 @@
+/* =========================================
+   STUDENT DASHBOARD & COURSE CATALOG
+========================================= */
+
+.student-dashboard-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.student-feature-card {
+    background: var(--et-surface);
+    border: 1px solid var(--et-border);
+    border-radius: var(--et-radius);
+    padding: 24px;
+    cursor: pointer;
+    box-shadow: var(--et-shadow-sm);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.student-feature-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--et-shadow);
+    border-color: #a5b4fc;
+}
+
+.feature-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #eef2ff 0%, #e0f2fe 100%);
+    border: 1px solid var(--et-border);
+    display: grid;
+    place-items: center;
+    font-size: 22px;
+    margin-bottom: 4px;
+}
+
+.student-feature-card h3 {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--et-text);
+}
+
+.student-feature-card p {
+    font-size: 13px;
+    color: var(--et-muted);
+    line-height: 1.55;
+    flex: 1;
+}
+
+.student-feature-card button {
+    align-self: flex-start;
+    margin-top: 8px;
+    padding: 9px 16px;
+    border: none;
+    border-radius: 10px;
+    background: var(--et-primary-soft);
+    color: var(--et-primary);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease;
+}
+
+.student-feature-card:hover button {
+    background: var(--et-primary);
+    color: #ffffff;
+}
+
+@media (max-width: 820px) {
+    .student-dashboard-cards {
+        grid-template-columns: 1fr;
+    }
+}

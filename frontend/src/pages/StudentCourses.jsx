@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import AppLayout from "../components/AppLayout";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
-import "./Dashboard.css";
+import "../styles/student.css";
 
 const StudentCourses = () => {
     const { user } = useAuth();

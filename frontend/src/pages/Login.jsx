@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import "./Login.css";
+import eduTrackLogo from "../assets/edutrack-logo.jpg";
+import "../styles/auth.css";
 
 const Login = () => {
     const [email, setEmail] = useState("");
@@ -28,6 +29,12 @@ const Login = () => {
     return (
         <div className="login-container">
             <div className="login-card">
+
+                <img
+                    src={eduTrackLogo}
+                    alt="EduTrack logo"
+                    className="auth-logo"
+                />
 
                 <h1>EduTrack</h1>
 

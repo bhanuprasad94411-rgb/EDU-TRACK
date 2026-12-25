@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import AppLayout from "../components/AppLayout";
 import API from "../services/api";
-import "./Dashboard.css";
+import "../styles/admin.css";
 
 const AdminDashboard = () => {
     const { logout } = useAuth();

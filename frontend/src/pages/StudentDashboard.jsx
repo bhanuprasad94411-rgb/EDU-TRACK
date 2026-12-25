@@ -2,7 +2,7 @@
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import AppLayout from "../components/AppLayout";
-import "./Dashboard.css";
+import "../styles/student.css";
 
 const StudentDashboard = () => {
     const { user } = useAuth();
