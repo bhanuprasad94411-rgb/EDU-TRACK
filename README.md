@@ -23,24 +23,23 @@ The platform provides three user roles: **Admin, Instructor, and Student**, each
 ### 2. Instructor
 
 - Create and manage courses.
-- Upload and manage learning materials.
-- Create and manage question banks.
-- Generate multiple-choice questions using Google Gemini AI.
-- Review, approve, or reject AI-generated questions.
-- Create and publish assessments.
-- Release assessment results.
-- Manage assessment questions and monitor student assessments.
+- Review, approve, or reject student course enrollment requests.
+- Add, edit, delete, and preview learning materials (PDFs, Google Drive links, YouTube/direct videos, and web links).
+- Create, edit, delete, and review question banks with status filters and bulk approval.
+- Generate up to 20 multiple-choice questions per batch using Google Gemini AI and review them inline.
+- Create and publish assessments with live question-count totals.
+- Monitor student submissions and release assessment results.
 
 ### 3. Student
 
-- Register and log in securely.
-- View available courses and enroll in courses.
-- Access course learning materials.
-- Attempt timed multiple-choice assessments.
-- Submit assessments and receive automatically calculated scores.
+- Register and log in securely (minimum 8-character password).
+- Browse active courses and request enrollment (unlocked once approved by the instructor).
+- Access and preview course learning materials inline (PDFs, Google Drive links, videos).
+- Attempt timed multiple-choice assessments with locally auto-saved answers and clear attempt status (`Start Test` / `Resume Test` / `View Result`).
+- Submit assessments and receive automatically calculated, rounded scores.
 - View results after instructor release.
-- Track topic-wise performance.
-- Receive recommendations for topics requiring improvement.
+- Track topic-wise performance with visual mastery progress bars.
+- Receive recommendations for topics scoring below 50%.
 
 ## Technology Stack
 
@@ -77,8 +76,12 @@ EduTrack/
 │   ├── public/
 │   ├── src/
 │   │   ├── assets/
+│   │   ├── components/
+│   │   │   ├── AppLayout.jsx
+│   │   │   └── MaterialPreview.jsx
 │   │   ├── context/
 │   │   ├── pages/
+│   │   │   └── ... (including StudentCourses.jsx)
 │   │   └── services/
 │   ├── package.json
 │   └── vite.config.js
@@ -159,11 +162,13 @@ For local development, the default API URL is:
 VITE_API_URL=http://localhost:5000/api
 ```
 
-For production deployment, configure the following environment variable in Vercel:
+For production deployment, configure the following environment variable in Vercel (Type: **Config**):
 
 ```env
 VITE_API_URL=https://edutrack-f59z.onrender.com/api
 ```
+
+In MongoDB Atlas, allow **Network Access** from Render (`0.0.0.0/0`) and add `MONGODB_URI`, `JWT_SECRET`, and `GEMINI_API_KEY` in Render's **Environment** settings.
 
 ## Production Deployment
 
@@ -198,12 +203,14 @@ AI-generated content may require verification for accuracy. Instructor approval 
 
 - Passwords are hashed using bcrypt.
 - JWT-based authentication is implemented.
-- Role-based access control restricts protected operations.
-- Students can access assessments for courses in which they are enrolled.
-- Assessment timers use server-side expiry timestamps and persist across page refreshes.
-- Duplicate assessment submissions are prevented.
+- Role-based access control restricts protected operations using the user's current role loaded from MongoDB.
+- Students can access course materials and assessments only after their enrollment request is approved by the course instructor.
+- Assessment timers use server-side expiry timestamps and persist across page refreshes; in-progress answers auto-save locally in the browser.
+- A short grace period ensures automatic timer submissions complete cleanly.
+- Duplicate assessment submissions and duplicate enrollment requests are prevented.
 - Correct answers are not exposed during active assessments.
 - Assessment results remain hidden until released by the instructor.
+- Questions already used in an assessment cannot be deleted.
 - Admin, instructor, and student operations are restricted according to their roles.
 
 ## Assessment and Performance Analytics
