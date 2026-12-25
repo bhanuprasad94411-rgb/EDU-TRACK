@@ -44,6 +44,7 @@ const getAllCourses = async (req, res) => {
     try {
         const courses = await Course.find({ isActive: true })
             .populate("instructor", "name email")
+            .populate("enrolledStudents", "name email")
             .populate("pendingEnrollments", "name email");
 
         res.status(200).json({
@@ -228,11 +229,61 @@ const reviewEnrollmentRequest = async (req, res) => {
     }
 };
 
+// 6. INSTRUCTOR REMOVES AN ENROLLED STUDENT FROM OWN COURSE
+const removeEnrolledStudent = async (req, res) => {
+    try {
+        const { courseId, studentId } = req.params;
+        const course = await Course.findById(courseId);
+
+        if (!course) {
+            return res.status(404).json({
+                success: false,
+                message: "Course not found"
+            });
+        }
+
+        if (course.instructor.toString() !== req.user.id) {
+            return res.status(403).json({
+                success: false,
+                message: "Only the course instructor can remove students"
+            });
+        }
+
+        const wasEnrolled = course.enrolledStudents.some(
+            id => id.toString() === studentId
+        );
+
+        if (!wasEnrolled) {
+            return res.status(404).json({
+                success: false,
+                message: "Student is not enrolled in this course"
+            });
+        }
+
+        course.enrolledStudents = course.enrolledStudents.filter(
+            id => id.toString() !== studentId
+        );
+        await course.save();
+
+        res.status(200).json({
+            success: true,
+            message: "Student removed from course successfully."
+        });
+    } catch (error) {
+        console.error("Remove enrolled student error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to remove student from course"
+        });
+    }
+};
+
 module.exports = {
     createCourse,
     getAllCourses,
     enrollCourse,
     getEnrollmentRequests,
-    reviewEnrollmentRequest
+    reviewEnrollmentRequest,
+    removeEnrolledStudent
 };
 

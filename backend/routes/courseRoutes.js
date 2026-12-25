@@ -8,7 +8,8 @@ const {
     getAllCourses,
     enrollCourse,
     getEnrollmentRequests,
-    reviewEnrollmentRequest
+    reviewEnrollmentRequest,
+    removeEnrolledStudent
 } = require("../controllers/courseController");
 
 const {
@@ -45,6 +46,14 @@ router.patch(
     authenticateUser,
     authorizeRoles("instructor"),
     reviewEnrollmentRequest
+);
+
+// Remove an enrolled student from course - Instructor only
+router.delete(
+    "/:courseId/enrollments/:studentId",
+    authenticateUser,
+    authorizeRoles("instructor"),
+    removeEnrolledStudent
 );
 
 // Enroll course (submits request for instructor approval) - Student only

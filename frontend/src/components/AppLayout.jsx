@@ -14,6 +14,7 @@ const NAV_BY_ROLE = {
     ],
     instructor: [
         { path: "/instructor", label: "Overview", mobileLabel: "Home", icon: "⌂", exact: true },
+        { path: "/instructor/students", label: "Students", mobileLabel: "Students", icon: "☺" },
         { path: "/instructor/materials", label: "Learning Materials", mobileLabel: "Materials", icon: "▤" },
         { path: "/instructor/questions", label: "Question Bank", mobileLabel: "Questions", icon: "◈" },
         { path: "/instructor/ai-generator", label: "AI Generator", mobileLabel: "AI Gen", icon: "✦" },
@@ -91,9 +92,19 @@ const AppLayout = ({ title, subtitle, breadcrumb, actions, children }) => {
                     <strong>EduTrack</strong>
                 </div>
                 <div className="et-mobile-actions">
-                    <span className="et-mobile-avatar" title={user?.name || role}>
-                        {getInitials(user?.name)}
-                    </span>
+                    <button
+                        type="button"
+                        className="et-mobile-avatar"
+                        title="Open Profile"
+                        onClick={() => navigate("/profile")}
+                        aria-label="Open Profile"
+                    >
+                        {user?.avatarUrl ? (
+                            <img src={user.avatarUrl} alt={user?.name || "Profile"} />
+                        ) : (
+                            getInitials(user?.name)
+                        )}
+                    </button>
                     <button
                         type="button"
                         className="et-mobile-logout"
@@ -136,13 +147,24 @@ const AppLayout = ({ title, subtitle, breadcrumb, actions, children }) => {
                 </nav>
 
                 <div className="et-sidebar-footer">
-                    <div className="et-user-chip">
-                        <span className="et-user-avatar">{getInitials(user?.name)}</span>
+                    <button
+                        type="button"
+                        className={`et-user-chip ${location.pathname === "/profile" ? "active" : ""}`}
+                        onClick={() => navigate("/profile")}
+                        title="Open Profile"
+                    >
+                        <span className="et-user-avatar">
+                            {user?.avatarUrl ? (
+                                <img src={user.avatarUrl} alt={user?.name || "Profile"} />
+                            ) : (
+                                getInitials(user?.name)
+                            )}
+                        </span>
                         <div className="et-user-meta">
                             <strong>{user?.name || "User"}</strong>
                             <span>{user?.email || role}</span>
                         </div>
-                    </div>
+                    </button>
                     <button type="button" className="et-logout-btn" onClick={logout}>
                         Logout
                     </button>

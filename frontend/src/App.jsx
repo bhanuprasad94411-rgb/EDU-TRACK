@@ -2,6 +2,7 @@ import { Routes, Route, Navigate} from "react-router-dom";
 import { useAuth } from "./context/AuthContext";
 import Login from "./pages/Login";
 import InstructorDashboard from "./pages/InstructorDashboard";
+import InstructorStudents from "./pages/InstructorStudents";
 import Materials from "./pages/Materials";
 import QuestionBank from "./pages/QuestionBank";
 import AIQuestionGenerator from "./pages/AIQuestionGenerator";
@@ -15,6 +16,7 @@ import StudentDashboard from "./pages/StudentDashboard";
 import Register from "./pages/Register";
 import StudentMaterials from "./pages/StudentMaterials";
 import StudentCourses from "./pages/StudentCourses";
+import Profile from "./pages/Profile";
 
 const ProtectedRoute = ({ children, allowedRole }) => {
     const { user, authLoading } = useAuth();
@@ -40,6 +42,14 @@ function App() {
     <Route path="/" element={<Login />} />
 
     <Route path="/register" element={<Register />} />
+            <Route
+              path="/profile"
+              element={
+                  <ProtectedRoute>
+                      <Profile />
+                  </ProtectedRoute>
+              }
+          />
             <Route
               path="/student/assessments"
               element={
@@ -121,6 +131,14 @@ function App() {
               }
           />
 
+          <Route
+              path="/instructor/students"
+              element={
+                  <ProtectedRoute allowedRole="instructor">
+                      <InstructorStudents />
+                  </ProtectedRoute>
+              }
+          />
           <Route
               path="/instructor/materials"
               element={

@@ -121,10 +121,22 @@
 }
 
 .et-user-chip {
+    width: 100%;
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 6px;
+    padding: 8px;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.16s ease;
+}
+
+.et-user-chip:hover,
+.et-user-chip.active {
+    background: var(--et-sidebar-hover);
 }
 
 .et-user-avatar {
@@ -139,6 +151,15 @@
     font-size: 12px;
     font-weight: 700;
     flex-shrink: 0;
+    overflow: hidden;
+}
+
+.et-user-avatar img,
+.et-mobile-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
 }
 
 .et-user-meta {
@@ -312,8 +333,10 @@
     }
 
     .et-mobile-avatar {
-        width: 30px;
-        height: 30px;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border: 1px solid var(--et-border-strong);
         border-radius: 50%;
         background: var(--et-primary-soft);
         color: var(--et-primary);
@@ -322,6 +345,8 @@
         font-size: 11px;
         font-weight: 700;
         flex-shrink: 0;
+        overflow: hidden;
+        cursor: pointer;
     }
 
     .et-mobile-logout {

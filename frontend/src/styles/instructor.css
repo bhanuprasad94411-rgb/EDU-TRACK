@@ -64,3 +64,94 @@
         grid-template-columns: 1fr;
     }
 }
+
+/* Course Students Roster & Approval Panel */
+.course-roster-tabs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.course-roster-tab {
+    background: var(--et-surface-soft);
+    border: 2px solid var(--et-border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    text-align: left;
+    cursor: pointer;
+    color: var(--et-text);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.course-roster-tab:hover {
+    border-color: #a5b4fc;
+}
+
+.course-roster-tab.active {
+    border-color: var(--et-primary);
+    background: var(--et-primary-soft);
+}
+
+.course-roster-tab strong {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.course-roster-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.course-roster-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.roster-filters-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.roster-search {
+    flex: 1;
+    min-width: 220px;
+    padding: 10px 14px;
+    border: 1px solid var(--et-border-strong);
+    border-radius: 11px;
+    background: #ffffff;
+    color: var(--et-text);
+    font-size: 13.5px;
+    outline: none;
+}
+
+.roster-search:focus {
+    border-color: var(--et-primary);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+}
+
+.roster-student-cell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.roster-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--et-primary-soft);
+    color: var(--et-primary);
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+}

@@ -27,6 +27,23 @@ const userSchema = new mongoose.Schema(
             type: String,
             enum: ["admin", "instructor", "student"],
             default: "student"
+        },
+
+        avatarUrl: {
+            type: String,
+            default: ""
+        },
+
+        githubUrl: {
+            type: String,
+            default: "",
+            trim: true
+        },
+
+        linkedinUrl: {
+            type: String,
+            default: "",
+            trim: true
         }
     },
     {
