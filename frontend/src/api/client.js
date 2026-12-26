@@ -1,8 +1,13 @@
 import axios from 'axios';
 
 const DEFAULT_PROD_API = 'https://edu-track-backend-eh4k.onrender.com/api';
-const rawApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
-const baseURL = rawApiUrl || (import.meta.env.PROD ? DEFAULT_PROD_API : '/api');
+const rawApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const normalizedApiUrl = rawApiUrl
+  ? rawApiUrl.endsWith('/api')
+    ? rawApiUrl
+    : `${rawApiUrl}/api`
+  : '';
+const baseURL = normalizedApiUrl || (import.meta.env.PROD ? DEFAULT_PROD_API : '/api');
 
 const api = axios.create({
   baseURL,
