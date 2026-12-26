@@ -159,14 +159,13 @@ VITE_API_URL=https://edu-track-backend-eh4k.onrender.com/api
 ## Test Credentials
 | Role | Name | Email | Password |
 |------|------|-------|----------|
-| **Admin** | Dr. Kavita Nair | `admin@edutrack.demo` | `Admin@123` |
-| **Instructor** | Prof. Arjun Mehta | `arjun.mehta@edutrack.demo` | `Instructor@123` |
-| **Instructor** | Prof. Meera Iyer | `meera.iyer@edutrack.demo` | `Instructor@123` |
-| **Student** | Aarav Sharma | `aarav.sharma@edutrack.demo` | `Student@123` |
-| **Student** | Diya Patel | `diya.patel@edutrack.demo` | `Student@123` |
-| **Student** | Rohan Verma | `rohan.verma@edutrack.demo` | `Student@123` |
-| **Student** | Sneha Reddy | `sneha.reddy@edutrack.demo` | `Student@123` |
-| **Student** | Vikram Joshi | `vikram.joshi@edutrack.demo` | `Student@123` |
+| **Admin** | S. Govind Rao | `govind@gmail.com` | `Govind@12345` |
+| **Instructor** | S. Lakshmi | `lakshmi@gmail.com` | `Lakshmi@12345` |
+| **Instructor** | Moksha | `moksha@gmail.com` | `moksha@12345` |
+| **Student** | S.Ushasree | `ushasree19320@gmail.com` | `Usha@12345` |
+| **Student** | S. AravindYadav | `sallaaravind3@gmail.com` | `Aravind@12345` |
+| **Student** | S. Nandhu Yadav | `nandhu@gmail.com` | `nandhu@12345` |
+| **Student** | S.Abhilash Yadav | `abhi@gmail.com` | `Abhi@12345` |
 
 *(All data is fictional demonstration data.)*
 
