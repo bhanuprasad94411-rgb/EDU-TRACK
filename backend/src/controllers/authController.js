@@ -46,12 +46,12 @@ exports.register = async (req, res, next) => {
 exports.login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
-    const user = await User.findOne({ email: email.toLowerCase() }).select('+passwordHash');
+    const user = await User.findOne({ email: email.toLowerCase() }).select('+passwordHash +password');
     if (!user) {
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
-    if (!user.isActive) {
+    if (user.isActive === false) {
       return res.status(403).json({
         success: false,
         message: 'Your account has been deactivated. Contact an administrator.',
@@ -157,7 +157,7 @@ exports.changePassword = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'New password must be at least 6 characters.' });
     }
 
-    const user = await User.findById(req.user._id).select('+passwordHash');
+    const user = await User.findById(req.user._id).select('+passwordHash +password');
     const isMatch = await user.comparePassword(currentPassword || '');
     if (!isMatch) {
       return res.status(400).json({ success: false, message: 'Current password is incorrect.' });

@@ -19,7 +19,12 @@ const userSchema = new mongoose.Schema(
     },
     passwordHash: {
       type: String,
-      required: true,
+      required: false,
+      select: false,
+    },
+    password: {
+      type: String,
+      required: false,
       select: false,
     },
     role: {
@@ -79,6 +84,7 @@ const userSchema = new mongoose.Schema(
     toJSON: {
       transform(_doc, ret) {
         delete ret.passwordHash;
+        delete ret.password;
         return ret;
       },
     },
@@ -88,7 +94,9 @@ const userSchema = new mongoose.Schema(
 userSchema.index({ name: 'text', email: 'text', department: 'text' });
 
 userSchema.methods.comparePassword = async function (candidatePassword) {
-  return bcrypt.compare(candidatePassword, this.passwordHash);
+  const storedHash = this.passwordHash || this.password;
+  if (!storedHash || !candidatePassword) return false;
+  return bcrypt.compare(candidatePassword, storedHash);
 };
 
 userSchema.statics.hashPassword = async function (plainPassword) {
