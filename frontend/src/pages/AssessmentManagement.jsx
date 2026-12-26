@@ -31,7 +31,9 @@ const AssessmentManagement = () => {
         description: "",
         duration: 10,
         passingMarks: "",
-        selectedQuestions: []
+        shuffleQuestions: false,
+        selectedQuestions: [],
+        questionMarks: {}
     });
     const [assessmentSearch, setAssessmentSearch] = useState("");
 
@@ -85,7 +87,8 @@ const AssessmentManagement = () => {
                 setQuestions(approvedQuestions);
                 setAssessmentData((previous) => ({
                     ...previous,
-                    selectedQuestions: []
+                    selectedQuestions: [],
+                    questionMarks: {}
                 }));
             } catch {
                 setError("Unable to load approved questions.");
@@ -96,19 +99,44 @@ const AssessmentManagement = () => {
         fetchQuestions();
     }, [selectedCourse]);
 
-    const handleQuestionSelection = (questionId) => {
-        
+    const handleQuestionSelection = (question) => {
+        const questionId = question._id;
+        const defaultMark = question.defaultMarks || (question.type === "coding" ? 10 : 1);
+
         setAssessmentData((previous) => {
             const selected = previous.selectedQuestions;
+            const isSelected = selected.includes(questionId);
+            const nextMarks = { ...previous.questionMarks };
+            if (!isSelected && nextMarks[questionId] === undefined) {
+                nextMarks[questionId] = defaultMark;
+            }
 
             return {
                 ...previous,
-                selectedQuestions: selected.includes(questionId)
+                selectedQuestions: isSelected
                     ? selected.filter((id) => id !== questionId)
-                    : [...selected, questionId]
+                    : [...selected, questionId],
+                questionMarks: nextMarks
             };
         });
     };
+
+    const handleQuestionMarkChange = (questionId, value) => {
+        const numeric = Math.max(1, Number(value) || 1);
+        setAssessmentData((previous) => ({
+            ...previous,
+            questionMarks: {
+                ...previous.questionMarks,
+                [questionId]: numeric
+            }
+        }));
+    };
+
+    const computedTotalMarks = assessmentData.selectedQuestions.reduce((sum, qId) => {
+        const q = questions.find((item) => item._id === qId);
+        const fallback = q?.defaultMarks || (q?.type === "coding" ? 10 : 1);
+        return sum + (Number(assessmentData.questionMarks[qId]) || fallback);
+    }, 0);
     useEffect(() => {
     const fetchAssessments = async () => {
         try {
@@ -136,6 +164,15 @@ const AssessmentManagement = () => {
         }
 
         try {
+            const questionMarksPayload = assessmentData.selectedQuestions.map((qId) => {
+                const q = questions.find((item) => item._id === qId);
+                const fallback = q?.defaultMarks || (q?.type === "coding" ? 10 : 1);
+                return {
+                    question: qId,
+                    marks: Math.max(1, Number(assessmentData.questionMarks[qId]) || fallback)
+                };
+            });
+
             const response = await API.post("/assessments", {
                 title: assessmentData.title,
                 description: assessmentData.description,
@@ -144,7 +181,9 @@ const AssessmentManagement = () => {
                 ...(assessmentData.passingMarks !== "" && {
                     passingMarks: Number(assessmentData.passingMarks)
                 }),
-                questionIds: assessmentData.selectedQuestions
+                shuffleQuestions: Boolean(assessmentData.shuffleQuestions),
+                questionIds: assessmentData.selectedQuestions,
+                questionMarks: questionMarksPayload
             });
 
             setMessage(
@@ -158,7 +197,9 @@ const AssessmentManagement = () => {
                 description: "",
                 duration: 10,
                 passingMarks: "",
-                selectedQuestions: []
+                shuffleQuestions: false,
+                selectedQuestions: [],
+                questionMarks: {}
             });
         } catch (err) {
             setError(
@@ -267,6 +308,16 @@ const handleDeleteAssessment = async (assessmentId, title) => {
     }
 };
 
+    const selectedDifficultyMix = assessmentData.selectedQuestions.reduce(
+        (acc, qId) => {
+            const found = questions.find((q) => q._id === qId);
+            const level = found?.difficulty || "Medium";
+            acc[level] = (acc[level] || 0) + 1;
+            return acc;
+        },
+        { Easy: 0, Medium: 0, Hard: 0 }
+    );
+
     const filteredAssessments = assessments.filter((assessment) => {
         const q = assessmentSearch.trim().toLowerCase();
         if (!q) return true;
@@ -357,10 +408,10 @@ const handleDeleteAssessment = async (assessmentId, title) => {
                         <input
                             type="number"
                             min="0"
-                            max={Math.max(assessmentData.selectedQuestions.length, 0)}
+                            max={Math.max(computedTotalMarks, 0)}
                             placeholder={
-                                assessmentData.selectedQuestions.length > 0
-                                    ? `Default: ${Math.ceil(assessmentData.selectedQuestions.length * 0.5)}`
+                                computedTotalMarks > 0
+                                    ? `Default: ${Math.ceil(computedTotalMarks * 0.5)}`
                                     : "Select questions first"
                             }
                             value={assessmentData.passingMarks}
@@ -372,12 +423,40 @@ const handleDeleteAssessment = async (assessmentId, title) => {
                             }
                         />
 
-                        <p className="helper-text">
-                            Total Marks (1 mark per question):{" "}
-                            <strong>
-                                {assessmentData.selectedQuestions.length}
-                            </strong>
-                        </p>
+                        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "10px" }}>
+                            <p className="helper-text" style={{ margin: 0 }}>
+                                Total Marks (custom marks per question):{" "}
+                                <strong>{computedTotalMarks}</strong>{" "}
+                                ({assessmentData.selectedQuestions.length} selected)
+                            </p>
+                            {assessmentData.selectedQuestions.length > 0 && (
+                                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                                    <span className="status-pill status-approved">
+                                        {selectedDifficultyMix.Easy} Easy
+                                    </span>
+                                    <span className="status-pill status-in_progress">
+                                        {selectedDifficultyMix.Medium} Medium
+                                    </span>
+                                    <span className="status-pill status-rejected">
+                                        {selectedDifficultyMix.Hard} Hard
+                                    </span>
+                                </div>
+                            )}
+                        </div>
+
+                        <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer", fontWeight: 600 }}>
+                            <input
+                                type="checkbox"
+                                checked={assessmentData.shuffleQuestions}
+                                onChange={(e) =>
+                                    setAssessmentData({
+                                        ...assessmentData,
+                                        shuffleQuestions: e.target.checked
+                                    })
+                                }
+                            />
+                            Shuffle question order per student attempt
+                        </label>
 
                         <h3>Select Approved Questions</h3>
 
@@ -411,22 +490,85 @@ const handleDeleteAssessment = async (assessmentId, title) => {
                                 No approved questions yet for this course. Approve pending questions in the Question Bank or generate more with AI.
                             </p>
                         ) : (
-                            questions.map((question) => (
-                                <label key={question._id}>
-                                    <input
-                                        type="checkbox"
-                                        checked={assessmentData.selectedQuestions.includes(
-                                            question._id
-                                        )}
-                                        onChange={() =>
-                                            handleQuestionSelection(
-                                                question._id
-                                            )
-                                        }
-                                    />
-                                    {question.questionText}
-                                </label>
-                            ))
+                            questions.map((question) => {
+                                const isChecked = assessmentData.selectedQuestions.includes(question._id);
+                                const isCoding = question.type === "coding";
+                                const currentMark =
+                                    assessmentData.questionMarks[question._id] ??
+                                    question.defaultMarks ??
+                                    (isCoding ? 10 : 1);
+
+                                return (
+                                    <div
+                                        key={question._id}
+                                        style={{
+                                            display: "flex",
+                                            flexWrap: "wrap",
+                                            alignItems: "center",
+                                            justifyContent: "space-between",
+                                            gap: "12px",
+                                            padding: "10px 14px",
+                                            borderRadius: "12px",
+                                            border: isChecked ? "1.5px solid var(--et-primary)" : "1px solid var(--et-border)",
+                                            background: isChecked ? "var(--et-primary-soft)" : "#ffffff"
+                                        }}
+                                    >
+                                        <label
+                                            style={{
+                                                display: "flex",
+                                                alignItems: "center",
+                                                gap: "10px",
+                                                flex: "1 1 260px",
+                                                cursor: "pointer",
+                                                fontWeight: 500
+                                            }}
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={isChecked}
+                                                onChange={() => handleQuestionSelection(question)}
+                                            />
+                                            <span
+                                                className={`status-pill ${isCoding ? "status-pending" : "status-in_progress"}`}
+                                                style={{ fontSize: "10px", textTransform: "uppercase", flexShrink: 0 }}
+                                            >
+                                                {isCoding ? "CODING" : "MCQ"}
+                                            </span>
+                                            <span>{question.questionText}</span>
+                                        </label>
+
+                                        <label
+                                            style={{
+                                                display: "inline-flex",
+                                                alignItems: "center",
+                                                gap: "6px",
+                                                fontSize: "12px",
+                                                fontWeight: 700,
+                                                flexShrink: 0
+                                            }}
+                                        >
+                                            Marks:
+                                            <input
+                                                type="number"
+                                                min="1"
+                                                max="100"
+                                                value={currentMark}
+                                                disabled={!isChecked}
+                                                onChange={(e) =>
+                                                    handleQuestionMarkChange(question._id, e.target.value)
+                                                }
+                                                style={{
+                                                    width: "68px",
+                                                    padding: "6px 8px",
+                                                    textAlign: "center",
+                                                    borderRadius: "8px",
+                                                    fontWeight: 700
+                                                }}
+                                            />
+                                        </label>
+                                    </div>
+                                );
+                            })
                         )}
 
                         <button

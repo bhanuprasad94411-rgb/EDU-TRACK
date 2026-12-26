@@ -278,8 +278,88 @@ const removeEnrolledStudent = async (req, res) => {
     }
 };
 
+// 7. UPDATE COURSE (Instructor owns course only)
+const updateCourse = async (req, res) => {
+    try {
+        const { title, description, category, level } = req.body;
+        const course = await Course.findById(req.params.courseId);
+
+        if (!course) {
+            return res.status(404).json({
+                success: false,
+                message: "Course not found"
+            });
+        }
+
+        if (course.instructor.toString() !== req.user.id) {
+            return res.status(403).json({
+                success: false,
+                message: "Only the course instructor can edit this course"
+            });
+        }
+
+        if (title !== undefined) {
+            if (!String(title).trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Course title cannot be empty"
+                });
+            }
+            course.title = String(title).trim();
+        }
+        if (description !== undefined) {
+            if (!String(description).trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Course description cannot be empty"
+                });
+            }
+            course.description = String(description).trim();
+        }
+        if (category !== undefined) {
+            if (!String(category).trim()) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Course category cannot be empty"
+                });
+            }
+            course.category = String(category).trim();
+        }
+        if (level !== undefined) {
+            const validLevels = ["Beginner", "Intermediate", "Advanced"];
+            if (!validLevels.includes(level)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Level must be Beginner, Intermediate, or Advanced"
+                });
+            }
+            course.level = level;
+        }
+
+        await course.save();
+
+        const updatedCourse = await Course.findById(course._id)
+            .populate("instructor", "name email")
+            .populate("enrolledStudents", "name email")
+            .populate("pendingEnrollments", "name email");
+
+        res.status(200).json({
+            success: true,
+            message: "Course updated successfully!",
+            course: updatedCourse
+        });
+    } catch (error) {
+        console.error("Update course error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to update course"
+        });
+    }
+};
+
 module.exports = {
     createCourse,
+    updateCourse,
     getAllCourses,
     enrollCourse,
     getEnrollmentRequests,

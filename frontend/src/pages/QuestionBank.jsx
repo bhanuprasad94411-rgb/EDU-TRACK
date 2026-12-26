@@ -470,24 +470,50 @@ const QuestionBank = () => {
                                     className="course-card"
                                     key={question._id}
                                 >
-                                    <h3>{question.questionText}</h3>
+                                    <div className="courses-heading" style={{ marginBottom: 4 }}>
+                                        <h3>
+                                            {question.type === "coding"
+                                                ? question.topic
+                                                : question.questionText}
+                                        </h3>
+                                        <span className={`status-pill ${question.type === "coding" ? "status-pending" : "status-in_progress"}`}>
+                                            {question.type === "coding" ? "CODING" : "MCQ"}
+                                        </span>
+                                    </div>
 
                                     <p>
                                         Topic: {question.topic} • Difficulty:{" "}
                                         <strong>{question.difficulty || "Medium"}</strong>
+                                        {question.type === "coding" && (
+                                            <> • Default Marks: <strong>{question.defaultMarks || 10}</strong></>
+                                        )}
                                     </p>
 
-                                    {question.options.map((option, index) => (
-                                        <p key={index}>
-                                            {index + 1}. {option}
-                                        </p>
-                                    ))}
+                                    {question.type === "coding" ? (
+                                        <>
+                                            <p style={{ whiteSpace: "pre-wrap" }}>{question.questionText}</p>
+                                            <p>
+                                                <strong>Language:</strong> {question.language || "python"} •{" "}
+                                                <strong>Test Cases:</strong>{" "}
+                                                {(question.testCases || []).filter(tc => !tc.isHidden).length} sample,{" "}
+                                                {(question.testCases || []).filter(tc => tc.isHidden).length} hidden
+                                            </p>
+                                        </>
+                                    ) : (
+                                        <>
+                                            {(question.options || []).map((option, index) => (
+                                                <p key={index}>
+                                                    {index + 1}. {option}
+                                                </p>
+                                            ))}
 
-                                    <p>
-                                        <strong>Correct Answer:</strong>{" "}
-                                        Option {question.correctAnswer + 1} (
-                                        {question.options[question.correctAnswer]})
-                                    </p>
+                                            <p>
+                                                <strong>Correct Answer:</strong>{" "}
+                                                Option {question.correctAnswer + 1} (
+                                                {(question.options || [])[question.correctAnswer]})
+                                            </p>
+                                        </>
+                                    )}
 
                                     {question.explanation && (
                                         <p>

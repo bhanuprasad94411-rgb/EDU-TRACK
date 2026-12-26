@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import AppLayout from "../components/AppLayout";
+import { TopicMasteryBarChart } from "../components/AnalyticsCharts";
 import API from "../services/api";
 import "../styles/analytics.css";
 
@@ -73,6 +74,12 @@ const StudentAnalytics = () => {
 
             <section className="courses-section">
                 <h2>Topic-wise Performance</h2>
+
+                {analytics.topicAnalytics.length > 0 && (
+                    <div style={{ marginBottom: "20px" }}>
+                        <TopicMasteryBarChart topics={analytics.topicAnalytics} />
+                    </div>
+                )}
 
                 {analytics.topicAnalytics.length === 0 ? (
                     <p className="helper-text">No released assessment data available yet.</p>

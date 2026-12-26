@@ -7,7 +7,8 @@ const {
     updateQuestionStatus,
     updateQuestion,
     deleteQuestion,
-    generateQuestionsWithAI
+    generateQuestionsWithAI,
+    generateCodingQuestionWithAI
 } = require("../controllers/questionController");
 const {
     authenticateUser,
@@ -27,6 +28,13 @@ router.post(
     authenticateUser,
     authorizeRoles("instructor"),
     generateQuestionsWithAI
+);
+// Generate coding question with sample & hidden test cases using Gemini AI - Instructor only
+router.post(
+    "/generate-ai-coding",
+    authenticateUser,
+    authorizeRoles("instructor"),
+    generateCodingQuestionWithAI
 );
 // Instructor views questions
 router.get(

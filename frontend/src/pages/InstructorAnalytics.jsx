@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import AppLayout from "../components/AppLayout";
+import { TopicMasteryBarChart, PassRateDonutChart } from "../components/AnalyticsCharts";
 import API from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import "../styles/analytics.css";
@@ -167,6 +168,30 @@ const InstructorAnalytics = () => {
                             <p>Assessments</p>
                         </div>
                     </section>
+
+                    {(topics.length > 0 || (overview.totalSubmissions ?? 0) > 0) && (
+                        <section
+                            style={{
+                                display: "grid",
+                                gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+                                gap: "18px"
+                            }}
+                        >
+                            {topics.length > 0 && (
+                                <div className="courses-section" style={{ margin: 0 }}>
+                                    <h2>Topic Mastery vs. 50% Pass Line</h2>
+                                    <TopicMasteryBarChart topics={topics} />
+                                </div>
+                            )}
+                            <div className="courses-section" style={{ margin: 0 }}>
+                                <h2>Class Pass Rate</h2>
+                                <PassRateDonutChart
+                                    passed={overview.passedCount ?? 0}
+                                    total={overview.totalSubmissions ?? 0}
+                                />
+                            </div>
+                        </section>
+                    )}
 
                     <section className="courses-section">
                         <h2>Topic-wise Class Performance</h2>

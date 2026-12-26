@@ -20,6 +20,7 @@ const InstructorDashboard = () => {
     const [courseMessage, setCourseMessage] = useState("");
 
     const [showCourseForm, setShowCourseForm] = useState(false);
+    const [editingCourseId, setEditingCourseId] = useState(null);
 
     const [courseData, setCourseData] = useState({
         title: "",
@@ -103,17 +104,34 @@ const InstructorDashboard = () => {
         setError("");
 
         try {
-            const response = await API.post(
-                "/courses",
-                courseData
-            );
+            if (editingCourseId) {
+                const response = await API.put(
+                    `/courses/${editingCourseId}`,
+                    courseData
+                );
+                setCourses((previousCourses) =>
+                    previousCourses.map((course) =>
+                        course._id === editingCourseId
+                            ? response.data.course
+                            : course
+                    )
+                );
+                setCourseMessage(
+                    response.data.message || "Course updated successfully!"
+                );
+            } else {
+                const response = await API.post(
+                    "/courses",
+                    courseData
+                );
 
-            setCourses((previousCourses) => [
-                ...previousCourses,
-                response.data.course
-            ]);
+                setCourses((previousCourses) => [
+                    ...previousCourses,
+                    response.data.course
+                ]);
 
-            setCourseMessage("Course created successfully!");
+                setCourseMessage("Course created successfully!");
+            }
 
             setCourseData({
                 title: "",
@@ -122,15 +140,33 @@ const InstructorDashboard = () => {
                 level: "Beginner"
             });
 
+            setEditingCourseId(null);
             setShowCourseForm(false);
         } catch (err) {
             setError(
                 err.response?.data?.message ||
-                "Unable to create course."
+                (editingCourseId
+                    ? "Unable to update course."
+                    : "Unable to create course.")
             );
         } finally {
             setCreating(false);
         }
+    };
+
+    const handleEditCourse = (course) => {
+        setEditingCourseId(course._id);
+        setCourseData({
+            title: course.title || "",
+            description: course.description || "",
+            category: course.category || "",
+            level: course.level || "Beginner"
+        });
+        setCourseMessage("");
+        setError("");
+        setShowCourseForm(true);
+        const section = document.getElementById("my-courses");
+        if (section) section.scrollIntoView({ behavior: "smooth" });
     };
 
     const resetCourseForm = () => {
@@ -141,6 +177,7 @@ const InstructorDashboard = () => {
             level: "Beginner"
         });
 
+        setEditingCourseId(null);
         setShowCourseForm(false);
         setCourseMessage("");
     };
@@ -295,13 +332,13 @@ const InstructorDashboard = () => {
                         </p>
                     )}
 
-                    {/* Create Course Form */}
+                    {/* Create / Edit Course Form */}
                     {showCourseForm && (
                         <form
                             className="course-form"
                             onSubmit={handleCreateCourse}
                         >
-                            <h3>Create New Course</h3>
+                            <h3>{editingCourseId ? "Edit Course Details" : "Create New Course"}</h3>
 
                             <input
                                 type="text"
@@ -367,8 +404,10 @@ const InstructorDashboard = () => {
                                     disabled={creating}
                                 >
                                     {creating
-                                        ? "Creating..."
-                                        : "Save Course"}
+                                        ? "Saving..."
+                                        : editingCourseId
+                                            ? "Save Changes"
+                                            : "Save Course"}
                                 </button>
 
                                 <button
@@ -429,6 +468,13 @@ const InstructorDashboard = () => {
                                             }
                                         >
                                             Manage Materials →
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="btn-secondary-sm"
+                                            onClick={() => handleEditCourse(course)}
+                                        >
+                                            Edit
                                         </button>
                                     </div>
                                 </div>

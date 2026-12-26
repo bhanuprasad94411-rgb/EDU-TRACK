@@ -3,53 +3,65 @@ const Question = require("../models/Question");
 const Course = require("../models/Course");
 const Assessment = require("../models/Assessment");
 const Material = require("../models/Material");
-const { generateAIQuestions } = require("../services/geminiService");
-// 1. CREATE QUESTION (Instructor only)
+const { generateAIQuestions, generateAICodingQuestion } = require("../services/geminiService");
+// 1. CREATE QUESTION (Instructor only — supports MCQ and Coding)
 const createQuestion = async (req, res) => {
     try {
         const {
             courseId,
             topic,
             difficulty,
+            type,
             questionText,
             options,
             correctAnswer,
-            explanation
+            explanation,
+            language,
+            constraints,
+            starterCode,
+            solutionCode,
+            defaultMarks,
+            testCases
         } = req.body;
 
-        if (
-            !courseId ||
-            !topic ||
-            !questionText ||
-            !options ||
-            correctAnswer === undefined
-        ) {
+        const safeType = type === "coding" ? "coding" : "mcq";
+
+        if (!courseId || !topic || !questionText) {
             return res.status(400).json({
                 success: false,
-                message: "Please provide all required fields"
+                message: "Please provide courseId, topic, and questionText"
             });
         }
 
-        if (
-            !Array.isArray(options) ||
-            options.length !== 4 ||
-            options.some(option => typeof option !== "string" || !option.trim())
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Please provide exactly four valid options"
-            });
-        }
+        if (safeType === "mcq") {
+            if (
+                !Array.isArray(options) ||
+                options.length !== 4 ||
+                options.some(option => typeof option !== "string" || !option.trim())
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Please provide exactly four valid options"
+                });
+            }
 
-        if (
-            !Number.isInteger(correctAnswer) ||
-            correctAnswer < 0 ||
-            correctAnswer > 3
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Correct answer must be between 0 and 3"
-            });
+            if (
+                !Number.isInteger(correctAnswer) ||
+                correctAnswer < 0 ||
+                correctAnswer > 3
+            ) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Correct answer must be between 0 and 3"
+                });
+            }
+        } else {
+            if (!Array.isArray(testCases) || testCases.length === 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Coding questions must include at least one test case"
+                });
+            }
         }
 
         const course = await Course.findById(courseId);
@@ -71,18 +83,36 @@ const createQuestion = async (req, res) => {
         const validDifficulties = ["Easy", "Medium", "Hard"];
         const safeDifficulty = validDifficulties.includes(difficulty) ? difficulty : "Medium";
 
-        const question = await Question.create({
+        const questionPayload = {
             course: courseId,
             topic,
             difficulty: safeDifficulty,
+            type: safeType,
             questionText,
-            options,
-            correctAnswer,
-            explanation,
+            explanation: explanation || "",
+            defaultMarks: Number(defaultMarks) > 0 ? Number(defaultMarks) : (safeType === "coding" ? 10 : 1),
             source: "manual",
             status: "pending",
             createdBy: req.user.id
-        });
+        };
+
+        if (safeType === "mcq") {
+            questionPayload.options = options;
+            questionPayload.correctAnswer = correctAnswer;
+        } else {
+            questionPayload.language = ["python", "javascript", "java"].includes(language) ? language : "python";
+            questionPayload.constraints = constraints || "";
+            questionPayload.starterCode = starterCode || "";
+            questionPayload.solutionCode = solutionCode || "";
+            questionPayload.testCases = testCases.map((tc) => ({
+                input: String(tc.input ?? ""),
+                expectedOutput: String(tc.expectedOutput ?? ""),
+                isHidden: Boolean(tc.isHidden),
+                explanation: String(tc.explanation ?? "")
+            }));
+        }
+
+        const question = await Question.create(questionPayload);
 
         res.status(201).json({
             success: true,
@@ -467,11 +497,112 @@ const deleteQuestion = async (req, res) => {
     }
 };
 
+const generateCodingQuestionWithAI = async (req, res) => {
+    try {
+        const { courseId, topic, difficulty, language, materialId } = req.body;
+
+        if (!courseId || (!topic && !materialId)) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide courseId and either a topic or a learning material"
+            });
+        }
+
+        const course = await Course.findById(courseId);
+        if (!course) {
+            return res.status(404).json({
+                success: false,
+                message: "Course not found"
+            });
+        }
+
+        if (course.instructor.toString() !== req.user.id) {
+            return res.status(403).json({
+                success: false,
+                message: "You are not authorized for this course"
+            });
+        }
+
+        let materialContext = null;
+        if (materialId) {
+            const material = await Material.findOne({
+                _id: materialId,
+                course: courseId
+            }).select("title description type resourceUrl");
+
+            if (!material) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Selected learning material not found for this course"
+                });
+            }
+
+            materialContext = {
+                title: material.title,
+                description: material.description,
+                type: material.type,
+                resourceUrl: material.resourceUrl
+            };
+        }
+
+        const validDifficulties = ["Easy", "Medium", "Hard"];
+        const safeDifficulty = validDifficulties.includes(difficulty) ? difficulty : "Medium";
+        const safeLanguage = ["python", "javascript", "java"].includes((language || "").toLowerCase())
+            ? language.toLowerCase()
+            : "python";
+        const effectiveTopic = (topic && topic.trim()) ? topic.trim() : materialContext.title;
+
+        const generated = await generateAICodingQuestion(
+            effectiveTopic,
+            safeDifficulty,
+            safeLanguage,
+            materialContext
+        );
+
+        const question = await Question.create({
+            course: courseId,
+            topic: generated.title || effectiveTopic,
+            difficulty: safeDifficulty,
+            type: "coding",
+            questionText: generated.questionText,
+            language: safeLanguage,
+            constraints: generated.constraints || "",
+            starterCode: generated.starterCode || "",
+            solutionCode: generated.solutionCode || "",
+            defaultMarks: Number(generated.suggestedMarks) > 0 ? Number(generated.suggestedMarks) : 10,
+            testCases: (generated.testCases || []).map((tc) => ({
+                input: String(tc.input ?? ""),
+                expectedOutput: String(tc.expectedOutput ?? ""),
+                isHidden: Boolean(tc.isHidden),
+                explanation: String(tc.explanation ?? "")
+            })),
+            explanation: generated.explanation || "",
+            source: "AI",
+            status: "pending",
+            createdBy: req.user.id
+        });
+
+        res.status(201).json({
+            success: true,
+            message: "AI coding question generated successfully! Instructor approval required.",
+            question
+        });
+    } catch (error) {
+        console.error("AI coding question generation error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to generate AI coding question",
+            error: error.message
+        });
+    }
+};
+
 module.exports = {
     createQuestion,
     getCourseQuestions,
     updateQuestionStatus,
     updateQuestion,
     deleteQuestion,
-    generateQuestionsWithAI
+    generateQuestionsWithAI,
+    generateCodingQuestionWithAI
 };

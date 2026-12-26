@@ -4,6 +4,8 @@ const Course = require("../models/Course");
 const Question = require("../models/Question");
 const Submission = require("../models/Submission");
 const Material = require("../models/Material");
+const { evaluateCodeAgainstTests } = require("../services/codeRunnerService");
+const { generateSolutionForCodingQuestion } = require("../services/geminiService");
 // Create an assessment
 const createAssessment = async (req, res) => {
     try {
@@ -12,8 +14,10 @@ const createAssessment = async (req, res) => {
             description,
             courseId,
             questionIds,
+            questionMarks,
             duration,
-            passingMarks
+            passingMarks,
+            shuffleQuestions
         } = req.body;
 
         // Validate required fields
@@ -71,8 +75,34 @@ const createAssessment = async (req, res) => {
             });
         }
 
-        // One mark per question
-        const totalMarks = questions.length;
+        // Build custom marks per question (falls back to question.defaultMarks or 1 for MCQ / 10 for Coding)
+        const marksInputMap = new Map();
+        if (Array.isArray(questionMarks)) {
+            questionMarks.forEach((entry) => {
+                if (entry && entry.question) {
+                    marksInputMap.set(String(entry.question), Number(entry.marks));
+                }
+            });
+        } else if (questionMarks && typeof questionMarks === "object") {
+            Object.entries(questionMarks).forEach(([qId, m]) => {
+                marksInputMap.set(String(qId), Number(m));
+            });
+        }
+
+        const resolvedQuestionMarks = questions.map((q) => {
+            const rawMark = marksInputMap.get(q._id.toString());
+            const fallback = q.defaultMarks || (q.type === "coding" ? 10 : 1);
+            const marks =
+                Number.isFinite(rawMark) && rawMark >= 1
+                    ? Math.round(rawMark)
+                    : fallback;
+            return {
+                question: q._id,
+                marks
+            };
+        });
+
+        const totalMarks = resolvedQuestionMarks.reduce((sum, item) => sum + item.marks, 0);
         const safePassingMarks =
             passingMarks !== undefined && passingMarks !== "" && passingMarks !== null
                 ? Number(passingMarks)
@@ -94,9 +124,11 @@ const createAssessment = async (req, res) => {
             description,
             course: courseId,
             questions: questionIds,
+            questionMarks: resolvedQuestionMarks,
             duration,
             totalMarks,
             passingMarks: safePassingMarks,
+            shuffleQuestions: Boolean(shuffleQuestions),
             createdBy: req.user.id
         });
 
@@ -316,7 +348,7 @@ const getInstructorAssessments = async (req, res) => {
 const submitAssessment = async (req, res) => {
     try {
         const { assessmentId } = req.params;
-        const { answers } = req.body;
+        const { answers, violationCount, autoSubmittedReason } = req.body;
         const studentId = req.user.id;
 
         // Check whether answers were provided
@@ -347,9 +379,12 @@ const submitAssessment = async (req, res) => {
             });
         }
 
-        // Allow a short grace period for automatic timer submissions
-        const GRACE_PERIOD_MS = 15 * 1000;
-        if (new Date().getTime() > submission.expiresAt.getTime() + GRACE_PERIOD_MS) {
+        // Allow a short grace period for automatic timer / proctoring submissions
+        const GRACE_PERIOD_MS = 20 * 1000;
+        if (
+            !autoSubmittedReason &&
+            new Date().getTime() > submission.expiresAt.getTime() + GRACE_PERIOD_MS
+        ) {
             return res.status(400).json({
                 success: false,
                 message: "Assessment time has expired"
@@ -376,47 +411,104 @@ const submitAssessment = async (req, res) => {
             questions.map(q => [q._id.toString(), q])
         );
 
+        const marksMap = new Map(
+            (assessment.questionMarks || []).map(entry => [
+                entry.question.toString(),
+                entry.marks
+            ])
+        );
+
         const answerMap = new Map();
 
-        // Validate student answers
+        // Validate student answers (supports MCQ and Coding)
         for (const answer of answers) {
             const questionId = String(answer.question);
+            const q = questionMap.get(questionId);
 
-            if (
-                !questionMap.has(questionId) ||
-                answerMap.has(questionId) ||
-                !Number.isInteger(answer.selectedOption) ||
-                answer.selectedOption < 0 ||
-                answer.selectedOption > 3
-            ) {
+            if (!q || answerMap.has(questionId)) {
                 return res.status(400).json({
                     success: false,
                     message: "Invalid or duplicate answer"
                 });
             }
 
-            answerMap.set(questionId, answer.selectedOption);
+            if (q.type === "coding") {
+                answerMap.set(questionId, {
+                    code: String(answer.code || ""),
+                    language: String(answer.language || q.language || "python")
+                });
+            } else {
+                if (
+                    !Number.isInteger(answer.selectedOption) ||
+                    answer.selectedOption < 0 ||
+                    answer.selectedOption > 3
+                ) {
+                    return res.status(400).json({
+                        success: false,
+                        message: "Invalid MCQ option selected"
+                    });
+                }
+                answerMap.set(questionId, {
+                    selectedOption: answer.selectedOption
+                });
+            }
         }
 
-        // Calculate marks
+        // Calculate weighted marks
         let score = 0;
+        const savedAnswers = [];
 
-        const savedAnswers = assessment.questions.map(questionId => {
+        for (const questionId of assessment.questions) {
             const id = questionId.toString();
-            const selectedOption = answerMap.get(id);
+            const q = questionMap.get(id);
+            if (!q) continue;
 
-            if (
-                selectedOption !== undefined &&
-                questionMap.get(id).correctAnswer === selectedOption
-            ) {
-                score++;
+            const weight = marksMap.get(id) ?? q.defaultMarks ?? (q.type === "coding" ? 10 : 1);
+            const studentAns = answerMap.get(id);
+
+            if (q.type === "coding") {
+                const code = studentAns?.code || "";
+                const language = studentAns?.language || q.language || "python";
+                let passedTests = 0;
+                const totalTests = (q.testCases || []).length;
+                let marksAwarded = 0;
+
+                if (code.trim() && totalTests > 0) {
+                    const evaluation = await evaluateCodeAgainstTests(
+                        language,
+                        code,
+                        q.testCases
+                    );
+                    passedTests = evaluation.passedCount;
+                    marksAwarded = Number(((passedTests / totalTests) * weight).toFixed(2));
+                }
+
+                score += marksAwarded;
+                savedAnswers.push({
+                    question: questionId,
+                    code,
+                    language,
+                    passedTests,
+                    totalTests,
+                    marksAwarded
+                });
+            } else {
+                const selectedOption = studentAns?.selectedOption;
+                const isCorrect =
+                    selectedOption !== undefined &&
+                    q.correctAnswer === selectedOption;
+                const marksAwarded = isCorrect ? weight : 0;
+                score += marksAwarded;
+
+                savedAnswers.push({
+                    question: questionId,
+                    ...(selectedOption !== undefined && { selectedOption }),
+                    marksAwarded
+                });
             }
+        }
 
-            return {
-                question: questionId,
-                ...(selectedOption !== undefined && { selectedOption })
-            };
-        });
+        score = Number(score.toFixed(2));
 
         // Save submission and result
         submission.answers = savedAnswers;
@@ -425,13 +517,17 @@ const submitAssessment = async (req, res) => {
         submission.percentage = assessment.totalMarks > 0
             ? Number(((score / assessment.totalMarks) * 100).toFixed(2))
             : 0;
+        submission.violationCount = Math.max(0, Number(violationCount) || 0);
+        submission.autoSubmittedReason = autoSubmittedReason ? String(autoSubmittedReason) : null;
         submission.submittedAt = new Date();
 
         await submission.save();
 
         res.status(200).json({
             success: true,
-            message: "Assessment submitted successfully",
+            message: autoSubmittedReason
+                ? "Assessment auto-submitted."
+                : "Assessment submitted successfully",
             submittedAt: submission.submittedAt,
             resultReleased: submission.resultReleased
         });
@@ -508,8 +604,8 @@ const getStudentResult = async (req, res) => {
             assessment: assessmentId,
             student: studentId
         })
-            .populate("assessment", "title totalMarks passingMarks")
-            .populate("answers.question", "topic difficulty questionText options correctAnswer explanation");
+            .populate("assessment", "title totalMarks passingMarks questionMarks")
+            .populate("answers.question", "type topic difficulty questionText options correctAnswer explanation language constraints starterCode solutionCode testCases defaultMarks");
 
         if (!submission || !submission.submittedAt) {
             return res.status(404).json({
@@ -532,27 +628,58 @@ const getStudentResult = async (req, res) => {
                 ? submission.assessment.passingMarks
                 : Math.ceil(submission.totalMarks * 0.5);
 
-        const questionReview = (submission.answers || [])
-            .filter(ans => ans.question)
-            .map((ans, index) => {
-                const q = ans.question;
-                const selectedOption =
-                    ans.selectedOption !== undefined ? ans.selectedOption : null;
-                return {
-                    number: index + 1,
-                    questionId: q._id,
-                    topic: q.topic,
-                    difficulty: q.difficulty || "Medium",
-                    questionText: q.questionText,
-                    options: q.options,
-                    selectedOption,
-                    correctAnswer: q.correctAnswer,
-                    isCorrect:
-                        selectedOption !== null &&
-                        selectedOption === q.correctAnswer,
-                    explanation: q.explanation || ""
-                };
+        const marksMap = new Map(
+            (submission.assessment?.questionMarks || []).map(entry => [
+                entry.question.toString(),
+                entry.marks
+            ])
+        );
+
+        const questionReview = [];
+        for (let index = 0; index < (submission.answers || []).length; index++) {
+            const ans = submission.answers[index];
+            if (!ans.question) continue;
+
+            const q = ans.question;
+            const qType = q.type || "mcq";
+            const maxMarks = marksMap.get(q._id.toString()) ?? q.defaultMarks ?? (qType === "coding" ? 10 : 1);
+            const selectedOption =
+                ans.selectedOption !== undefined ? ans.selectedOption : null;
+            const isCorrect =
+                qType === "coding"
+                    ? (ans.totalTests > 0 && ans.passedTests === ans.totalTests)
+                    : (selectedOption !== null && selectedOption === q.correctAnswer);
+
+            let solutionCode = qType === "coding" ? (q.solutionCode || "") : "";
+            if (qType === "coding" && !solutionCode) {
+                const generated = await generateSolutionForCodingQuestion(q);
+                if (generated) {
+                    solutionCode = generated;
+                    await Question.findByIdAndUpdate(q._id, { solutionCode: generated });
+                }
+            }
+
+            questionReview.push({
+                number: questionReview.length + 1,
+                questionId: q._id,
+                type: qType,
+                topic: q.topic,
+                difficulty: q.difficulty || "Medium",
+                questionText: q.questionText,
+                options: q.options || [],
+                selectedOption,
+                correctAnswer: q.correctAnswer,
+                code: ans.code || "",
+                solutionCode,
+                language: ans.language || q.language || "",
+                passedTests: ans.passedTests || 0,
+                totalTests: ans.totalTests || 0,
+                marksAwarded: ans.marksAwarded !== undefined ? ans.marksAwarded : (isCorrect ? maxMarks : 0),
+                maxMarks,
+                isCorrect,
+                explanation: qType === "coding" ? "" : (q.explanation || "")
             });
+        }
 
         // Send result + full question review (only after release)
         res.status(200).json({
@@ -565,6 +692,8 @@ const getStudentResult = async (req, res) => {
                 passingMarks: requiredPassingMarks,
                 percentage: Number((submission.percentage ?? 0).toFixed(2)),
                 submittedAt: submission.submittedAt,
+                violationCount: submission.violationCount || 0,
+                autoSubmittedReason: submission.autoSubmittedReason || null,
                 status: submission.score >= requiredPassingMarks
                     ? "Passed"
                     : "Needs Improvement",
@@ -773,29 +902,98 @@ const startAssessment = async (req, res) => {
                 startedAt.getTime() + assessment.duration * 60 * 1000
             );
 
-            submission = await Submission.create({
-                assessment: assessmentId,
-                student: studentId,
-                startedAt,
-                expiresAt,
-                totalMarks: assessment.totalMarks
-            });
+            try {
+                submission = await Submission.create({
+                    assessment: assessmentId,
+                    student: studentId,
+                    startedAt,
+                    expiresAt,
+                    totalMarks: assessment.totalMarks
+                });
+            } catch (createErr) {
+                // Handle React StrictMode / concurrent double-start cleanly
+                if (createErr && createErr.code === 11000) {
+                    submission = await Submission.findOne({
+                        assessment: assessmentId,
+                        student: studentId
+                    });
+                    if (!submission) throw createErr;
+                    if (submission.submittedAt) {
+                        return res.status(409).json({
+                            success: false,
+                            message: "You have already submitted this assessment"
+                        });
+                    }
+                } else {
+                    throw createErr;
+                }
+            }
         }
 
-        // Return questions without correct answers
-        const questions = await Question.find({
+        // Return questions without correct answers or hidden test cases
+        const rawQuestions = await Question.find({
             _id: { $in: assessment.questions },
             status: "approved"
-        }).select("topic questionText options");
+        }).select("type topic difficulty questionText options language constraints starterCode defaultMarks testCases");
+
+        const marksMap = new Map(
+            (assessment.questionMarks || []).map(entry => [
+                entry.question.toString(),
+                entry.marks
+            ])
+        );
+
+        const formattedQuestions = rawQuestions.map((q) => {
+            const qObj = q.toObject();
+            const qType = qObj.type || "mcq";
+            return {
+                _id: qObj._id,
+                type: qType,
+                topic: qObj.topic,
+                difficulty: qObj.difficulty || "Medium",
+                questionText: qObj.questionText,
+                options: qType === "mcq" ? qObj.options : [],
+                language: qObj.language || "python",
+                constraints: qObj.constraints || "",
+                starterCode: qObj.starterCode || "",
+                marks: marksMap.get(qObj._id.toString()) ?? qObj.defaultMarks ?? (qType === "coding" ? 10 : 1),
+                sampleTestCases: qType === "coding"
+                    ? (qObj.testCases || [])
+                        .filter((tc) => !tc.isHidden)
+                        .map((tc) => ({
+                            input: tc.input,
+                            expectedOutput: tc.expectedOutput,
+                            explanation: tc.explanation || ""
+                        }))
+                    : [],
+                totalTestCasesCount: qType === "coding" ? (qObj.testCases || []).length : 0
+            };
+        });
+
+        // Optionally shuffle question order per attempt
+        const orderedQuestions = [...formattedQuestions];
+        if (assessment.shuffleQuestions) {
+            for (let i = orderedQuestions.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [orderedQuestions[i], orderedQuestions[j]] = [
+                    orderedQuestions[j],
+                    orderedQuestions[i]
+                ];
+            }
+        }
 
         res.status(200).json({
             success: true,
             message: "Assessment started successfully",
+            assessmentTitle: assessment.title,
+            totalMarks: assessment.totalMarks,
+            passingMarks: assessment.passingMarks ?? Math.ceil(assessment.totalMarks * 0.5),
             submissionId: submission._id,
             startedAt: submission.startedAt,
             expiresAt: submission.expiresAt,
             duration: assessment.duration,
-            questions
+            violationCount: submission.violationCount || 0,
+            questions: orderedQuestions
         });
 
     } catch (error) {
@@ -1058,6 +1256,72 @@ const getInstructorAnalytics = async (req, res) => {
     }
 };
 
+const runAssessmentCode = async (req, res) => {
+    try {
+        const { assessmentId } = req.params;
+        const { questionId, code, language } = req.body;
+        const studentId = req.user.id;
+
+        if (!questionId || code === undefined) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide questionId and code"
+            });
+        }
+
+        const submission = await Submission.findOne({
+            assessment: assessmentId,
+            student: studentId
+        });
+
+        if (!submission || submission.submittedAt) {
+            return res.status(400).json({
+                success: false,
+                message: "No active assessment attempt found"
+            });
+        }
+
+        const assessment = await Assessment.findById(assessmentId);
+        if (!assessment || !assessment.questions.some(q => q.toString() === String(questionId))) {
+            return res.status(404).json({
+                success: false,
+                message: "Question not found in this assessment"
+            });
+        }
+
+        const question = await Question.findById(questionId);
+        if (!question || question.type !== "coding") {
+            return res.status(400).json({
+                success: false,
+                message: "Selected question is not a coding question"
+            });
+        }
+
+        const sampleTests = (question.testCases || []).filter(tc => !tc.isHidden);
+        const start = Date.now();
+        const evaluation = await evaluateCodeAgainstTests(
+            language || question.language || "python",
+            code,
+            sampleTests
+        );
+        const executionMs = Date.now() - start;
+
+        res.status(200).json({
+            success: true,
+            executionMs,
+            passedCount: evaluation.passedCount,
+            totalCount: evaluation.totalCount,
+            results: evaluation.results
+        });
+    } catch (error) {
+        console.error("Run assessment code error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to execute code"
+        });
+    }
+};
+
 module.exports = {
     createAssessment,
     getInstructorAssessments,
@@ -1065,6 +1329,7 @@ module.exports = {
     deleteAssessment,
     getStudentAssessments,
     startAssessment,
+    runAssessmentCode,
     submitAssessment,
     releaseAssessmentResults,
     getStudentResult,

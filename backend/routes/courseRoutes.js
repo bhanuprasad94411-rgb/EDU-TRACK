@@ -5,6 +5,7 @@ const router = express.Router();
 
 const {
     createCourse,
+    updateCourse,
     getAllCourses,
     enrollCourse,
     getEnrollmentRequests,
@@ -30,6 +31,14 @@ router.post(
     authenticateUser,
     authorizeRoles("instructor"),
     createCourse
+);
+
+// Update course - Instructor only
+router.put(
+    "/:courseId",
+    authenticateUser,
+    authorizeRoles("instructor"),
+    updateCourse
 );
 
 // View pending enrollment requests - Instructor only

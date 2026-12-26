@@ -27,6 +27,21 @@ const assessmentSchema = new mongoose.Schema(
             }
         ],
 
+        questionMarks: [
+            {
+                question: {
+                    type: mongoose.Schema.Types.ObjectId,
+                    ref: "Question",
+                    required: true
+                },
+                marks: {
+                    type: Number,
+                    required: true,
+                    min: 1
+                }
+            }
+        ],
+
         duration: {
             type: Number,
             required: true,
@@ -43,6 +58,11 @@ const assessmentSchema = new mongoose.Schema(
             type: Number,
             default: null,
             min: 0
+        },
+
+        shuffleQuestions: {
+            type: Boolean,
+            default: false
         },
 
         isPublished: {

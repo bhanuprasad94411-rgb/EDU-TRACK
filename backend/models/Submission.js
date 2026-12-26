@@ -27,9 +27,45 @@ const submissionSchema = new mongoose.Schema(
                     type: Number,
                     min: 0,
                     max: 3
+                },
+
+                code: {
+                    type: String,
+                    default: ""
+                },
+
+                language: {
+                    type: String,
+                    default: ""
+                },
+
+                passedTests: {
+                    type: Number,
+                    default: 0
+                },
+
+                totalTests: {
+                    type: Number,
+                    default: 0
+                },
+
+                marksAwarded: {
+                    type: Number,
+                    default: 0
                 }
             }
         ],
+
+        violationCount: {
+            type: Number,
+            default: 0,
+            min: 0
+        },
+
+        autoSubmittedReason: {
+            type: String,
+            default: null
+        },
 
         startedAt: {
             type: Date,

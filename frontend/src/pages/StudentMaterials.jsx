@@ -17,6 +17,7 @@ const StudentMaterials = () => {
     const [materials, setMaterials] = useState([]);
     const [searchQuery, setSearchQuery] = useState("");
     const [typeFilter, setTypeFilter] = useState("All");
+    const [completedIds, setCompletedIds] = useState([]);
     const [previewId, setPreviewId] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -53,6 +54,9 @@ const StudentMaterials = () => {
         fetchEnrolledCourses();
     }, [currentUserId]);
 
+    const getProgressKey = (courseId) =>
+        `edutrack_completed_materials_${currentUserId || "guest"}_${courseId}`;
+
     const handleCourseChange = async (courseId) => {
         setSelectedCourse(courseId);
         setMaterials([]);
@@ -60,7 +64,17 @@ const StudentMaterials = () => {
         setTypeFilter("All");
         setError("");
 
-        if (!courseId) return;
+        if (!courseId) {
+            setCompletedIds([]);
+            return;
+        }
+
+        try {
+            const saved = localStorage.getItem(getProgressKey(courseId));
+            setCompletedIds(saved ? JSON.parse(saved) : []);
+        } catch {
+            setCompletedIds([]);
+        }
 
         try {
             const response = await API.get(`/materials/${courseId}`);
@@ -72,6 +86,26 @@ const StudentMaterials = () => {
             );
         }
     };
+
+    const toggleMaterialCompleted = (materialId) => {
+        if (!selectedCourse) return;
+        setCompletedIds((prev) => {
+            const next = prev.includes(materialId)
+                ? prev.filter((id) => id !== materialId)
+                : [...prev, materialId];
+            try {
+                localStorage.setItem(getProgressKey(selectedCourse), JSON.stringify(next));
+            } catch {
+                // Ignore storage quota errors
+            }
+            return next;
+        });
+    };
+
+    const completedCount = materials.filter((m) => completedIds.includes(m._id)).length;
+    const completionPercent = materials.length > 0
+        ? Math.round((completedCount / materials.length) * 100)
+        : 0;
 
     const filteredMaterials = materials.filter((material) => {
         const matchesType =
@@ -151,12 +185,33 @@ const StudentMaterials = () => {
                     <div className="courses-heading">
                         <div>
                             <h2>Available Learning Materials ({filteredMaterials.length})</h2>
-                            <p>Search by topic or filter by resource type.</p>
+                            <p>Search by topic, filter by type, and check off completed materials.</p>
                         </div>
+                        {materials.length > 0 && (
+                            <span className="status-pill status-approved">
+                                {completedCount} / {materials.length} completed ({completionPercent}%)
+                            </span>
+                        )}
                     </div>
 
                     {materials.length > 0 && (
                         <>
+                            <div
+                                className="et-progress-track"
+                                style={{ marginTop: 0, marginBottom: "16px", height: "10px" }}
+                            >
+                                <div
+                                    className={`et-progress-fill ${
+                                        completionPercent >= 75
+                                            ? "good"
+                                            : completionPercent >= 40
+                                                ? "mid"
+                                                : "weak"
+                                    }`}
+                                    style={{ width: `${completionPercent}%` }}
+                                />
+                            </div>
+
                             <div className="admin-filters" style={{ marginBottom: "12px" }}>
                                 <input
                                     type="text"
@@ -191,11 +246,38 @@ const StudentMaterials = () => {
                         </p>
                     ) : (
                         <div className="course-grid">
-                            {filteredMaterials.map((material) => (
+                            {filteredMaterials.map((material) => {
+                                const isDone = completedIds.includes(material._id);
+                                return (
                                 <div
                                     className="course-card"
                                     key={material._id}
+                                    style={
+                                        isDone
+                                            ? { borderColor: "#38bdf8", background: "#f0f9ff" }
+                                            : undefined
+                                    }
                                 >
+                                    <label
+                                        style={{
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            gap: "8px",
+                                            fontSize: "12px",
+                                            fontWeight: 600,
+                                            cursor: "pointer",
+                                            color: isDone ? "#0369a1" : "var(--et-muted)"
+                                        }}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={isDone}
+                                            onChange={() => toggleMaterialCompleted(material._id)}
+                                            style={{ width: "16px", height: "16px", accentColor: "var(--et-primary)" }}
+                                        />
+                                        {isDone ? "Completed" : "Mark as completed"}
+                                    </label>
+
                                     <h3>{material.title}</h3>
 
                                     <p>{material.description}</p>
@@ -237,7 +319,8 @@ const StudentMaterials = () => {
                                         <MaterialPreview material={material} />
                                     )}
                                 </div>
-                            ))}
+                                );
+                            })}
                         </div>
                     )}
                 </section>

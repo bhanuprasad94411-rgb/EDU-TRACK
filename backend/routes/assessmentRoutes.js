@@ -7,6 +7,7 @@ const {
     deleteAssessment,
     getStudentAssessments,
     startAssessment,
+    runAssessmentCode,
     submitAssessment,
     releaseAssessmentResults,
     getStudentResult,
@@ -57,6 +58,9 @@ router.get(
 );
 // Start assessment
 router.post("/:assessmentId/start", authenticateUser, authorizeRoles("student"), startAssessment);
+
+// Run code against sample test cases during active assessment
+router.post("/:assessmentId/run-code", authenticateUser, authorizeRoles("student"), runAssessmentCode);
 
 // Submit assessment
 router.post("/:assessmentId/submit", authenticateUser, authorizeRoles("student"), submitAssessment);

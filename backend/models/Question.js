@@ -21,6 +21,12 @@ const questionSchema = new mongoose.Schema(
             default: "Medium"
         },
 
+        type: {
+            type: String,
+            enum: ["mcq", "coding"],
+            default: "mcq"
+        },
+
         questionText: {
             type: String,
             required: true
@@ -28,21 +34,61 @@ const questionSchema = new mongoose.Schema(
 
         options: {
             type: [String],
-            required: true,
+            default: [],
             validate: {
                 validator: function (options) {
-                    return options.length === 4;
+                    if (this.type === "coding") return true;
+                    return Array.isArray(options) && options.length === 4;
                 },
-                message: "A question must have exactly 4 options"
+                message: "An MCQ question must have exactly 4 options"
             }
         },
 
         correctAnswer: {
             type: Number,
-            required: true,
             min: 0,
-            max: 3
+            max: 3,
+            required: function () {
+                return this.type !== "coding";
+            }
         },
+
+        // Coding question fields
+        language: {
+            type: String,
+            enum: ["python", "javascript", "java"],
+            default: "python"
+        },
+
+        constraints: {
+            type: String,
+            default: ""
+        },
+
+        starterCode: {
+            type: String,
+            default: ""
+        },
+
+        solutionCode: {
+            type: String,
+            default: ""
+        },
+
+        defaultMarks: {
+            type: Number,
+            default: 1,
+            min: 1
+        },
+
+        testCases: [
+            {
+                input: { type: String, default: "" },
+                expectedOutput: { type: String, required: true },
+                isHidden: { type: Boolean, default: false },
+                explanation: { type: String, default: "" }
+            }
+        ],
 
         explanation: {
             type: String,

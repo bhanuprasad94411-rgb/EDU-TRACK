@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import API from "../services/api";
 import eduTrackLogo from "../assets/edutrack-logo.jpg";
 import "../styles/common.css";
 import "../styles/layout.css";
@@ -49,6 +51,25 @@ const AppLayout = ({ title, subtitle, breadcrumb, actions, children }) => {
 
     const role = user?.role || "student";
     const navItems = NAV_BY_ROLE[role] || NAV_BY_ROLE.student;
+    const [pendingCount, setPendingCount] = useState(0);
+
+    useEffect(() => {
+        if (role !== "instructor") return;
+        let active = true;
+        const fetchPendingCount = async () => {
+            try {
+                const res = await API.get("/courses/enrollment-requests");
+                if (!active) return;
+                setPendingCount(res.data.count ?? (res.data.requests || []).length);
+            } catch {
+                // Keep silent in layout shell
+            }
+        };
+        fetchPendingCount();
+        return () => {
+            active = false;
+        };
+    }, [role, location.pathname]);
 
     const isItemActive = (item) => {
         if (item.hash) {
@@ -143,7 +164,25 @@ const AppLayout = ({ title, subtitle, breadcrumb, actions, children }) => {
                             onClick={() => handleNavClick(item)}
                         >
                             <span className="et-nav-icon" aria-hidden="true">{item.icon}</span>
-                            <span>{item.label}</span>
+                            <span style={{ flex: 1, textAlign: "left" }}>{item.label}</span>
+                            {role === "instructor" &&
+                                item.path === "/instructor/students" &&
+                                pendingCount > 0 && (
+                                    <span
+                                        style={{
+                                            padding: "2px 7px",
+                                            borderRadius: "999px",
+                                            background: "#fbbf24",
+                                            color: "#451a03",
+                                            fontSize: "11px",
+                                            fontWeight: 800,
+                                            lineHeight: 1.3
+                                        }}
+                                        title={`${pendingCount} pending enrollment request${pendingCount === 1 ? "" : "s"}`}
+                                    >
+                                        {pendingCount}
+                                    </span>
+                                )}
                         </button>
                     ))}
                 </nav>
