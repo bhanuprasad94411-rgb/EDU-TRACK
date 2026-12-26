@@ -7,6 +7,8 @@ import "../styles/assessments.css";
 
 const StudentAssessments = () => {
     const [assessments, setAssessments] = useState([]);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [statusFilter, setStatusFilter] = useState("all");
     const navigate = useNavigate();
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -47,6 +49,18 @@ const StudentAssessments = () => {
         return "status-not_started";
     };
 
+    const filteredAssessments = assessments.filter((assessment) => {
+        const status = assessment.attemptStatus || "not_started";
+        const matchesStatus = statusFilter === "all" || status === statusFilter;
+        const query = searchQuery.trim().toLowerCase();
+        const matchesSearch =
+            !query ||
+            (assessment.title || "").toLowerCase().includes(query) ||
+            (assessment.description || "").toLowerCase().includes(query) ||
+            (assessment.course?.title || "").toLowerCase().includes(query);
+        return matchesStatus && matchesSearch;
+    });
+
     return (
         <AppLayout
             breadcrumb="Student / My Assessments"
@@ -55,7 +69,43 @@ const StudentAssessments = () => {
         >
 
             <section className="courses-section">
-                <h2>Available Assessments</h2>
+                <div className="courses-heading">
+                    <div>
+                        <h2>Available Assessments ({filteredAssessments.length})</h2>
+                        <p>Filter by status or search by title or course.</p>
+                    </div>
+                </div>
+
+                {!loading && assessments.length > 0 && (
+                    <>
+                        <div className="admin-filters" style={{ marginBottom: "12px" }}>
+                            <input
+                                type="text"
+                                placeholder="Search assessments by title or course..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                            />
+                        </div>
+
+                        <div className="filter-pills-row">
+                            {[
+                                { key: "all", label: "All" },
+                                { key: "not_started", label: "Not Started" },
+                                { key: "in_progress", label: "In Progress" },
+                                { key: "submitted", label: "Submitted" }
+                            ].map((item) => (
+                                <button
+                                    key={item.key}
+                                    type="button"
+                                    className={`filter-pill ${statusFilter === item.key ? "active" : ""}`}
+                                    onClick={() => setStatusFilter(item.key)}
+                                >
+                                    {item.label}
+                                </button>
+                            ))}
+                        </div>
+                    </>
+                )}
 
                 {loading && <p>Loading assessments...</p>}
 
@@ -65,7 +115,11 @@ const StudentAssessments = () => {
                     <p>No published assessments available.</p>
                 )}
 
-                {!loading && assessments.map((assessment) => (
+                {!loading && !error && assessments.length > 0 && filteredAssessments.length === 0 && (
+                    <p className="helper-text">No assessments match your search or filter.</p>
+                )}
+
+                {!loading && filteredAssessments.map((assessment) => (
                     <div className="course-card" key={assessment._id}>
                         <h3>{assessment.title}</h3>
                         <p>{assessment.description}</p>

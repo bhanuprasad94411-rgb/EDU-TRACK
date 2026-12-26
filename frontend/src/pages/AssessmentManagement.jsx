@@ -30,8 +30,10 @@ const AssessmentManagement = () => {
         title: "",
         description: "",
         duration: 10,
+        passingMarks: "",
         selectedQuestions: []
     });
+    const [assessmentSearch, setAssessmentSearch] = useState("");
 
     useEffect(() => {
         const fetchCourses = async () => {
@@ -139,6 +141,9 @@ const AssessmentManagement = () => {
                 description: assessmentData.description,
                 courseId: selectedCourse,
                 duration: Number(assessmentData.duration),
+                ...(assessmentData.passingMarks !== "" && {
+                    passingMarks: Number(assessmentData.passingMarks)
+                }),
                 questionIds: assessmentData.selectedQuestions
             });
 
@@ -152,6 +157,7 @@ const AssessmentManagement = () => {
                 title: "",
                 description: "",
                 duration: 10,
+                passingMarks: "",
                 selectedQuestions: []
             });
         } catch (err) {
@@ -241,6 +247,35 @@ const handleViewSubmissions = async (assessmentId) => {
     }
 };
 
+const handleDeleteAssessment = async (assessmentId, title) => {
+    if (!window.confirm(`Delete assessment "${title}" and its submissions?`)) return;
+    setMessage("");
+    setError("");
+
+    try {
+        const response = await API.delete(`/assessments/${assessmentId}`);
+        setMessage(response.data.message || "Assessment deleted successfully!");
+        setAssessments((prev) => prev.filter((a) => a._id !== assessmentId));
+        if (submissionsData?.assessmentId === assessmentId) {
+            setSubmissionsData(null);
+        }
+    } catch (err) {
+        setError(
+            err.response?.data?.message ||
+            "Unable to delete assessment."
+        );
+    }
+};
+
+    const filteredAssessments = assessments.filter((assessment) => {
+        const q = assessmentSearch.trim().toLowerCase();
+        if (!q) return true;
+        return (
+            (assessment.title || "").toLowerCase().includes(q) ||
+            (assessment.course?.title || "").toLowerCase().includes(q)
+        );
+    });
+
     return (
         <AppLayout
             breadcrumb="Instructor / Assessments"
@@ -318,6 +353,25 @@ const handleViewSubmissions = async (assessmentId) => {
                             required
                         />
 
+                        <label>Passing Marks (optional — defaults to 50%)</label>
+                        <input
+                            type="number"
+                            min="0"
+                            max={Math.max(assessmentData.selectedQuestions.length, 0)}
+                            placeholder={
+                                assessmentData.selectedQuestions.length > 0
+                                    ? `Default: ${Math.ceil(assessmentData.selectedQuestions.length * 0.5)}`
+                                    : "Select questions first"
+                            }
+                            value={assessmentData.passingMarks}
+                            onChange={(e) =>
+                                setAssessmentData({
+                                    ...assessmentData,
+                                    passingMarks: e.target.value
+                                })
+                            }
+                        />
+
                         <p className="helper-text">
                             Total Marks (1 mark per question):{" "}
                             <strong>
@@ -386,12 +440,25 @@ const handleViewSubmissions = async (assessmentId) => {
             )}
 
             <section className="courses-section">
-                <h2>Created Assessments</h2>
+                <div className="courses-heading">
+                    <div>
+                        <h2>Created Assessments</h2>
+                        <p>{assessments.length} total assessments</p>
+                    </div>
+                    <input
+                        type="search"
+                        className="roster-search"
+                        style={{ maxWidth: 300 }}
+                        placeholder="Search assessment or course..."
+                        value={assessmentSearch}
+                        onChange={(e) => setAssessmentSearch(e.target.value)}
+                    />
+                </div>
 
-                {assessments.length === 0 ? (
-                    <p>No assessments loaded yet.</p>
+                {filteredAssessments.length === 0 ? (
+                    <p className="helper-text">No matching assessments found.</p>
                 ) : (
-                    assessments.map((assessment) => (
+                    filteredAssessments.map((assessment) => (
                         <div className="course-card" key={assessment._id}>
                             <h3>{assessment.title}</h3>
                             <p>{assessment.description}</p>
@@ -402,7 +469,10 @@ const handleViewSubmissions = async (assessmentId) => {
                             <p>
                                 Duration: {assessment.duration} min • Questions:{" "}
                                 {assessment.questionCount ?? assessment.questions?.length ?? 0}{" "}
-                                • Total Marks: {assessment.totalMarks}
+                                • Total Marks: {assessment.totalMarks} • Passing Marks:{" "}
+                                {assessment.passingMarks !== null && assessment.passingMarks !== undefined
+                                    ? assessment.passingMarks
+                                    : Math.ceil((assessment.totalMarks || 0) * 0.5)}
                             </p>
                             <p>
                                 Status:{" "}
@@ -465,6 +535,18 @@ const handleViewSubmissions = async (assessmentId) => {
                                         </button>
                                     </>
                                 )}
+                                <button
+                                    type="button"
+                                    className="btn-danger-sm"
+                                    onClick={() =>
+                                        handleDeleteAssessment(
+                                            assessment._id,
+                                            assessment.title
+                                        )
+                                    }
+                                >
+                                    Delete
+                                </button>
                             </div>
                         </div>
                     ))

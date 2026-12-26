@@ -4,13 +4,15 @@ const {
     createAssessment,
     getInstructorAssessments,
     publishAssessment,
+    deleteAssessment,
     getStudentAssessments,
     startAssessment,
     submitAssessment,
     releaseAssessmentResults,
     getStudentResult,
     getStudentAnalytics,
-    getAssessmentSubmissions
+    getAssessmentSubmissions,
+    getInstructorAnalytics
 } = require("../controllers/assessmentController");
 const {
     authenticateUser,
@@ -26,8 +28,17 @@ router.get(
     authorizeRoles("instructor"),
     getInstructorAssessments
 );
+// Get instructor performance analytics & reporting
+router.get(
+    "/instructor/analytics",
+    authenticateUser,
+    authorizeRoles("instructor"),
+    getInstructorAnalytics
+);
 // Publish assessment
 router.patch("/:assessmentId/publish", authenticateUser, authorizeRoles("instructor"), publishAssessment);
+// Delete assessment
+router.delete("/:assessmentId", authenticateUser, authorizeRoles("instructor"), deleteAssessment);
 
 
 // Get student assessments

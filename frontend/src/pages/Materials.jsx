@@ -13,6 +13,8 @@ const Materials = () => {
     const [courses, setCourses] = useState([]);
     const [selectedCourse, setSelectedCourse] = useState("");
     const [materials, setMaterials] = useState([]);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [typeFilter, setTypeFilter] = useState("All");
     const [previewId, setPreviewId] = useState(null);
     const [editingMaterialId, setEditingMaterialId] = useState(null);
 
@@ -97,10 +99,23 @@ const Materials = () => {
 
     const handleCourseChange = (courseId) => {
         setSelectedCourse(courseId);
+        setSearchQuery("");
+        setTypeFilter("All");
         setMessage("");
         setError("");
         setMaterials([]);
     };
+
+    const filteredMaterials = materials.filter((material) => {
+        const matchesType =
+            typeFilter === "All" || material.type === typeFilter;
+        const query = searchQuery.trim().toLowerCase();
+        const matchesSearch =
+            !query ||
+            (material.title || "").toLowerCase().includes(query) ||
+            (material.description || "").toLowerCase().includes(query);
+        return matchesType && matchesSearch;
+    });
 
     const handleDeleteMaterial = async (materialId) => {
         if (!window.confirm("Delete this learning material?")) return;
@@ -323,14 +338,47 @@ const Materials = () => {
 
                     <section className="courses-section">
 
-                        <h2>Available Materials</h2>
+                        <div className="courses-heading">
+                            <div>
+                                <h2>Available Materials ({filteredMaterials.length})</h2>
+                                <p>Search by title or description, or filter by material type.</p>
+                            </div>
+                        </div>
+
+                        {materials.length > 0 && (
+                            <>
+                                <div className="admin-filters" style={{ marginBottom: "12px" }}>
+                                    <input
+                                        type="text"
+                                        placeholder="Search materials by title or description..."
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                    />
+                                </div>
+
+                                <div className="filter-pills-row">
+                                    {["All", "PDF", "Video", "Link", "Document"].map((type) => (
+                                        <button
+                                            key={type}
+                                            type="button"
+                                            className={`filter-pill ${typeFilter === type ? "active" : ""}`}
+                                            onClick={() => setTypeFilter(type)}
+                                        >
+                                            {type}
+                                        </button>
+                                    ))}
+                                </div>
+                            </>
+                        )}
 
                         {materials.length === 0 ? (
                             <p>No materials available for this course.</p>
+                        ) : filteredMaterials.length === 0 ? (
+                            <p className="helper-text">No materials match your search or filter.</p>
                         ) : (
                             <div className="course-grid">
 
-                                {materials.map((material) => (
+                                {filteredMaterials.map((material) => (
                                     <div
                                         className="course-card"
                                         key={material._id}

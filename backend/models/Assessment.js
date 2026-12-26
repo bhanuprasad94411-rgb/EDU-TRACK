@@ -39,6 +39,12 @@ const assessmentSchema = new mongoose.Schema(
             min: 1
         },
 
+        passingMarks: {
+            type: Number,
+            default: null,
+            min: 0
+        },
+
         isPublished: {
             type: Boolean,
             default: false

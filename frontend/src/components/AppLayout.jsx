@@ -18,11 +18,13 @@ const NAV_BY_ROLE = {
         { path: "/instructor/materials", label: "Learning Materials", mobileLabel: "Materials", icon: "▤" },
         { path: "/instructor/questions", label: "Question Bank", mobileLabel: "Questions", icon: "◈" },
         { path: "/instructor/ai-generator", label: "AI Generator", mobileLabel: "AI Gen", icon: "✦" },
-        { path: "/instructor/assessments", label: "Assessments", mobileLabel: "Tests", icon: "✎" }
+        { path: "/instructor/assessments", label: "Assessments", mobileLabel: "Tests", icon: "✎" },
+        { path: "/instructor/analytics", label: "Analytics", mobileLabel: "Stats", icon: "◔" }
     ],
     admin: [
         { path: "/admin", label: "Platform Overview", mobileLabel: "Overview", icon: "⌂", exact: true },
-        { path: "/admin#users", label: "User Management", mobileLabel: "Users", icon: "☺", hash: "#users" }
+        { path: "/admin#users", label: "User Management", mobileLabel: "Users", icon: "☺", hash: "#users" },
+        { path: "/admin#courses", label: "Course Management", mobileLabel: "Courses", icon: "⊞", hash: "#courses" }
     ]
 };
 

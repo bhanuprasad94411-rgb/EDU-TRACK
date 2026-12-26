@@ -18,9 +18,12 @@ const QuestionBank = () => {
     const [error, setError] = useState("");
     const [editingQuestionId, setEditingQuestionId] = useState(null);
     const [statusFilter, setStatusFilter] = useState("all");
+    const [difficultyFilter, setDifficultyFilter] = useState("all");
+    const [searchQuery, setSearchQuery] = useState("");
 
     const [questionData, setQuestionData] = useState({
         topic: "",
+        difficulty: "Medium",
         questionText: "",
         options: ["", "", "", ""],
         correctAnswer: "0",
@@ -113,6 +116,7 @@ const QuestionBank = () => {
 
             setQuestionData({
                 topic: "",
+                difficulty: "Medium",
                 questionText: "",
                 options: ["", "", "", ""],
                 correctAnswer: "0",
@@ -139,6 +143,7 @@ const QuestionBank = () => {
         setEditingQuestionId(question._id);
         setQuestionData({
             topic: question.topic || "",
+            difficulty: question.difficulty || "Medium",
             questionText: question.questionText || "",
             options: [...question.options],
             correctAnswer: String(question.correctAnswer),
@@ -151,6 +156,7 @@ const QuestionBank = () => {
         setEditingQuestionId(null);
         setQuestionData({
             topic: "",
+            difficulty: "Medium",
             questionText: "",
             options: ["", "", "", ""],
             correctAnswer: "0",
@@ -236,10 +242,17 @@ const QuestionBank = () => {
         rejected: questions.filter((q) => q.status === "rejected").length
     };
 
-    const filteredQuestions =
-        statusFilter === "all"
-            ? questions
-            : questions.filter((q) => q.status === statusFilter);
+    const filteredQuestions = questions.filter((q) => {
+        const matchesStatus = statusFilter === "all" || q.status === statusFilter;
+        const matchesDiff =
+            difficultyFilter === "all" || (q.difficulty || "Medium") === difficultyFilter;
+        const term = searchQuery.trim().toLowerCase();
+        const matchesSearch =
+            !term ||
+            (q.questionText || "").toLowerCase().includes(term) ||
+            (q.topic || "").toLowerCase().includes(term);
+        return matchesStatus && matchesDiff && matchesSearch;
+    });
 
     return (
         <AppLayout
@@ -307,6 +320,21 @@ const QuestionBank = () => {
                                 }
                                 required
                             />
+
+                            <label>Difficulty Level</label>
+                            <select
+                                value={questionData.difficulty}
+                                onChange={(e) =>
+                                    setQuestionData({
+                                        ...questionData,
+                                        difficulty: e.target.value
+                                    })
+                                }
+                            >
+                                <option value="Easy">Easy</option>
+                                <option value="Medium">Medium</option>
+                                <option value="Hard">Hard</option>
+                            </select>
 
                             <textarea
                                 placeholder="Enter your question"
@@ -401,6 +429,26 @@ const QuestionBank = () => {
                             )}
                         </div>
 
+                        <div className="roster-filters-row" style={{ marginBottom: 14 }}>
+                            <input
+                                type="search"
+                                className="roster-search"
+                                placeholder="Search questions by text or topic..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                            />
+                            <select
+                                value={difficultyFilter}
+                                onChange={(e) => setDifficultyFilter(e.target.value)}
+                                style={{ padding: "10px 14px", borderRadius: 11, border: "1px solid var(--et-border-strong)" }}
+                            >
+                                <option value="all">All Difficulties</option>
+                                <option value="Easy">Easy</option>
+                                <option value="Medium">Medium</option>
+                                <option value="Hard">Hard</option>
+                            </select>
+                        </div>
+
                         <div className="filter-pills-row">
                             {["all", "approved", "pending", "rejected"].map((status) => (
                                 <button
@@ -424,7 +472,10 @@ const QuestionBank = () => {
                                 >
                                     <h3>{question.questionText}</h3>
 
-                                    <p>Topic: {question.topic}</p>
+                                    <p>
+                                        Topic: {question.topic} • Difficulty:{" "}
+                                        <strong>{question.difficulty || "Medium"}</strong>
+                                    </p>
 
                                     {question.options.map((option, index) => (
                                         <p key={index}>

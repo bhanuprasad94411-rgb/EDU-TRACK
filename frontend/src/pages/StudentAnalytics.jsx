@@ -128,6 +128,22 @@ const StudentAnalytics = () => {
                             <div className="recommendation-card" key={item.topic}>
                                 <h3>{item.topic}</h3>
                                 <p>{item.message}</p>
+                                {item.recommendedMaterials && item.recommendedMaterials.length > 0 && (
+                                    <div style={{ marginTop: "10px", display: "flex", flexDirection: "column", gap: "6px" }}>
+                                        <strong style={{ fontSize: "12px" }}>Recommended Materials:</strong>
+                                        {item.recommendedMaterials.map((mat) => (
+                                            <a
+                                                key={mat._id}
+                                                href={mat.resourceUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                style={{ fontSize: "13px", fontWeight: 600 }}
+                                            >
+                                                [{mat.type}] {mat.title} ↗
+                                            </a>
+                                        ))}
+                                    </div>
+                                )}
                             </div>
                         ))}
                     </div>

@@ -11,7 +11,10 @@ const AIQuestionGenerator = () => {
 
     const [courses, setCourses] = useState([]);
     const [selectedCourse, setSelectedCourse] = useState("");
+    const [materials, setMaterials] = useState([]);
+    const [selectedMaterial, setSelectedMaterial] = useState("");
     const [topic, setTopic] = useState("");
+    const [difficulty, setDifficulty] = useState("Medium");
     const [count, setCount] = useState(5);
     const [questions, setQuestions] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -44,6 +47,27 @@ const AIQuestionGenerator = () => {
         fetchCourses();
     }, [currentUserId]);
 
+    useEffect(() => {
+        if (!selectedCourse) return;
+
+        let active = true;
+        const fetchMaterials = async () => {
+            try {
+                const response = await API.get(`/materials/${selectedCourse}`);
+                if (!active) return;
+                setMaterials(response.data.materials || []);
+            } catch {
+                if (!active) return;
+                setMaterials([]);
+            }
+        };
+
+        fetchMaterials();
+        return () => {
+            active = false;
+        };
+    }, [selectedCourse]);
+
     const handleQuestionStatus = async (questionId, status) => {
         setError("");
         setMessage("");
@@ -75,7 +99,9 @@ const AIQuestionGenerator = () => {
         try {
             const response = await API.post("/questions/generate-ai", {
                 courseId: selectedCourse,
-                topic,
+                topic: topic.trim(),
+                materialId: selectedMaterial || undefined,
+                difficulty,
                 count: Number(count)
             });
 
@@ -132,7 +158,11 @@ const AIQuestionGenerator = () => {
 
                     <select
                         value={selectedCourse}
-                        onChange={(e) => setSelectedCourse(e.target.value)}
+                        onChange={(e) => {
+                            setSelectedCourse(e.target.value);
+                            setMaterials([]);
+                            setSelectedMaterial("");
+                        }}
                         required
                     >
                         <option value="">Select a course</option>
@@ -143,14 +173,49 @@ const AIQuestionGenerator = () => {
                         ))}
                     </select>
 
-                    <label>Topic</label>
+                    <label>Based on Learning Material (Optional)</label>
+                    <select
+                        value={selectedMaterial}
+                        onChange={(e) => {
+                            const matId = e.target.value;
+                            setSelectedMaterial(matId);
+                            if (matId && !topic.trim()) {
+                                const mat = materials.find((m) => m._id === matId);
+                                if (mat) setTopic(mat.title);
+                            }
+                        }}
+                        disabled={!selectedCourse || materials.length === 0}
+                    >
+                        <option value="">
+                            {materials.length === 0
+                                ? "No materials uploaded for this course"
+                                : "None — generate from topic only"}
+                        </option>
+                        {materials.map((mat) => (
+                            <option key={mat._id} value={mat._id}>
+                                [{mat.type}] {mat.title}
+                            </option>
+                        ))}
+                    </select>
+
+                    <label>Topic {selectedMaterial ? "(Optional when material selected)" : ""}</label>
                     <input
                         type="text"
                         placeholder="Example: Python Basics"
                         value={topic}
                         onChange={(e) => setTopic(e.target.value)}
-                        required
+                        required={!selectedMaterial}
                     />
+
+                    <label>Difficulty Level</label>
+                    <select
+                        value={difficulty}
+                        onChange={(e) => setDifficulty(e.target.value)}
+                    >
+                        <option value="Easy">Easy</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Hard">Hard</option>
+                    </select>
 
                     <label>Number of Questions (1–20)</label>
                     <input
@@ -201,7 +266,10 @@ const AIQuestionGenerator = () => {
                                 Option {question.correctAnswer + 1} (
                                 {question.options[question.correctAnswer]})
                             </p>
-                            <p><strong>Topic:</strong> {question.topic}</p>
+                            <p>
+                                <strong>Topic:</strong> {question.topic} •{" "}
+                                <strong>Difficulty:</strong> {question.difficulty || "Medium"}
+                            </p>
                             <p><strong>Source:</strong> {question.source}</p>
                             <p>
                                 <strong>Status:</strong>{" "}

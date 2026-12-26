@@ -1,12 +1,87 @@
 
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import AppLayout from "../components/AppLayout";
+import API from "../services/api";
 import "../styles/student.css";
 
 const StudentDashboard = () => {
     const { user } = useAuth();
     const navigate = useNavigate();
+    const currentUserId = user?._id || user?.id;
+
+    const [stats, setStats] = useState({
+        enrolledCourses: 0,
+        availableAssessments: 0,
+        completedAssessments: 0,
+        averageScore: null,
+        weakTopics: 0
+    });
+    const [loadingStats, setLoadingStats] = useState(true);
+
+    useEffect(() => {
+        const fetchStudentStats = async () => {
+            try {
+                const [coursesRes, assessmentsRes, analyticsRes] =
+                    await Promise.allSettled([
+                        API.get("/courses"),
+                        API.get("/assessments/student"),
+                        API.get("/assessments/student/analytics")
+                    ]);
+
+                let enrolledCourses = 0;
+                if (coursesRes.status === "fulfilled") {
+                    const allCourses = coursesRes.value.data.courses || [];
+                    enrolledCourses = allCourses.filter((course) =>
+                        (course.enrolledStudents || []).some((student) => {
+                            const id =
+                                typeof student === "string"
+                                    ? student
+                                    : student._id;
+                            return currentUserId && String(id) === String(currentUserId);
+                        })
+                    ).length;
+                }
+
+                let availableAssessments = 0;
+                let completedAssessments = 0;
+                let averageScore = null;
+                if (assessmentsRes.status === "fulfilled") {
+                    const list = assessmentsRes.value.data.assessments || [];
+                    availableAssessments = list.length;
+                    const submitted = list.filter(
+                        (a) => a.attemptStatus === "submitted"
+                    );
+                    completedAssessments = submitted.length;
+                    const released = submitted.filter(
+                        (a) => a.resultReleased && typeof a.percentage === "number"
+                    );
+                    if (released.length > 0) {
+                        const sum = released.reduce((acc, a) => acc + a.percentage, 0);
+                        averageScore = Number((sum / released.length).toFixed(1));
+                    }
+                }
+
+                let weakTopics = 0;
+                if (analyticsRes.status === "fulfilled") {
+                    weakTopics = (analyticsRes.value.data.recommendations || []).length;
+                }
+
+                setStats({
+                    enrolledCourses,
+                    availableAssessments,
+                    completedAssessments,
+                    averageScore,
+                    weakTopics
+                });
+            } finally {
+                setLoadingStats(false);
+            }
+        };
+
+        fetchStudentStats();
+    }, [currentUserId]);
 
     return (
         <AppLayout
@@ -30,6 +105,55 @@ const StudentDashboard = () => {
                         Welcome to EduTrack. Learn, practice, and
                         track your academic progress.
                     </p>
+                </section>
+
+                {/* Live KPI Statistics */}
+                <section className="dashboard-stats">
+                    <div
+                        className="stat-card"
+                        style={{ cursor: "pointer" }}
+                        onClick={() => navigate("/student/courses")}
+                    >
+                        <h3>{loadingStats ? "–" : stats.enrolledCourses}</h3>
+                        <p>Enrolled Courses</p>
+                    </div>
+
+                    <div
+                        className="stat-card"
+                        style={{ cursor: "pointer" }}
+                        onClick={() => navigate("/student/assessments")}
+                    >
+                        <h3>
+                            {loadingStats
+                                ? "–"
+                                : `${stats.completedAssessments} / ${stats.availableAssessments}`}
+                        </h3>
+                        <p>Completed Assessments</p>
+                    </div>
+
+                    <div
+                        className="stat-card"
+                        style={{ cursor: "pointer" }}
+                        onClick={() => navigate("/student/analytics")}
+                    >
+                        <h3>
+                            {loadingStats
+                                ? "–"
+                                : stats.averageScore !== null
+                                    ? `${stats.averageScore}%`
+                                    : "N/A"}
+                        </h3>
+                        <p>Average Score</p>
+                    </div>
+
+                    <div
+                        className="stat-card"
+                        style={{ cursor: "pointer" }}
+                        onClick={() => navigate("/student/analytics")}
+                    >
+                        <h3>{loadingStats ? "–" : stats.weakTopics}</h3>
+                        <p>Topics to Revise (&lt;50%)</p>
+                    </div>
                 </section>
 
                 {/* Dashboard Cards */}

@@ -11,6 +11,8 @@ const StudentCourses = () => {
     const currentUserId = user?._id || user?.id;
 
     const [courses, setCourses] = useState([]);
+    const [searchQuery, setSearchQuery] = useState("");
+    const [levelFilter, setLevelFilter] = useState("All");
     const [loading, setLoading] = useState(true);
     const [enrollingId, setEnrollingId] = useState("");
     const [error, setError] = useState("");
@@ -86,6 +88,18 @@ const StudentCourses = () => {
         }
     };
 
+    const filteredCourses = courses.filter((course) => {
+        const matchesLevel =
+            levelFilter === "All" || course.level === levelFilter;
+        const query = searchQuery.trim().toLowerCase();
+        const matchesSearch =
+            !query ||
+            (course.title || "").toLowerCase().includes(query) ||
+            (course.description || "").toLowerCase().includes(query) ||
+            (course.category || "").toLowerCase().includes(query);
+        return matchesLevel && matchesSearch;
+    });
+
     return (
         <AppLayout
             breadcrumb="Student / Browse Courses"
@@ -103,15 +117,44 @@ const StudentCourses = () => {
             {error && <p className="error-message">{error}</p>}
 
             <section className="courses-section">
-                <h2>Course Catalog</h2>
+                <div className="courses-heading">
+                    <div>
+                        <h2>Course Catalog ({filteredCourses.length})</h2>
+                        <p>Search courses by title, category, or description, or filter by level.</p>
+                    </div>
+                </div>
+
+                {courses.length > 0 && (
+                    <div className="admin-filters" style={{ marginBottom: "16px", display: "flex", gap: "12px", flexWrap: "wrap" }}>
+                        <input
+                            type="text"
+                            placeholder="Search courses..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            style={{ flex: "1 1 240px" }}
+                        />
+                        <select
+                            value={levelFilter}
+                            onChange={(e) => setLevelFilter(e.target.value)}
+                            style={{ flex: "0 0 180px" }}
+                        >
+                            <option value="All">All Levels</option>
+                            <option value="Beginner">Beginner</option>
+                            <option value="Intermediate">Intermediate</option>
+                            <option value="Advanced">Advanced</option>
+                        </select>
+                    </div>
+                )}
 
                 {loading ? (
                     <p>Loading courses...</p>
                 ) : courses.length === 0 ? (
                     <p>No active courses available yet.</p>
+                ) : filteredCourses.length === 0 ? (
+                    <p className="helper-text">No courses match your search or level filter.</p>
                 ) : (
                     <div className="course-grid">
-                        {courses.map((course) => {
+                        {filteredCourses.map((course) => {
                             const enrolled = isEnrolled(course);
                             const pending = isPending(course);
 

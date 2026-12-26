@@ -108,8 +108,74 @@ const updateUserRole = async (req, res) => {
         });
     }
 };
+// Get all courses for admin management
+const getAllCoursesAdmin = async (req, res) => {
+    try {
+        const courses = await Course.find()
+            .populate("instructor", "name email")
+            .sort({ createdAt: -1 });
+
+        const formatted = courses.map((c) => ({
+            _id: c._id,
+            title: c.title,
+            description: c.description,
+            category: c.category,
+            level: c.level,
+            isActive: Boolean(c.isActive),
+            instructor: c.instructor,
+            enrolledCount: c.enrolledStudents?.length || 0,
+            pendingCount: c.pendingEnrollments?.length || 0,
+            createdAt: c.createdAt
+        }));
+
+        res.status(200).json({
+            success: true,
+            count: formatted.length,
+            courses: formatted
+        });
+    } catch (error) {
+        console.error("Admin get courses error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to fetch courses"
+        });
+    }
+};
+
+// Toggle course active status (Admin)
+const updateCourseStatusAdmin = async (req, res) => {
+    try {
+        const { isActive } = req.body;
+        const course = await Course.findById(req.params.courseId);
+
+        if (!course) {
+            return res.status(404).json({
+                success: false,
+                message: "Course not found"
+            });
+        }
+
+        course.isActive = Boolean(isActive);
+        await course.save();
+
+        res.status(200).json({
+            success: true,
+            message: `Course ${course.isActive ? "activated" : "deactivated"} successfully`,
+            course: { _id: course._id, isActive: course.isActive }
+        });
+    } catch (error) {
+        console.error("Admin update course status error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to update course status"
+        });
+    }
+};
+
 module.exports = {
     getAdminDashboard,
     getAllUsers,
-    updateUserRole
+    updateUserRole,
+    getAllCoursesAdmin,
+    updateCourseStatusAdmin
 };

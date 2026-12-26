@@ -13,6 +13,22 @@ const getInitials = (name = "U") =>
         .map((part) => part[0].toUpperCase())
         .join("") || "U";
 
+const formatDisplayDate = (date = new Date()) => {
+    const day = date.getDate();
+    const suffix =
+        day >= 11 && day <= 13
+            ? "th"
+            : day % 10 === 1
+                ? "st"
+                : day % 10 === 2
+                    ? "nd"
+                    : day % 10 === 3
+                        ? "rd"
+                        : "th";
+    const month = date.toLocaleString("en-US", { month: "long" });
+    return `${day}${suffix} ${month} ${date.getFullYear()}`;
+};
+
 const Profile = () => {
     const { user, updateUser } = useAuth();
 
@@ -137,22 +153,19 @@ const Profile = () => {
                     : "Manage your profile picture, personal details, and password."
             }
         >
-            {/* Clean Profile Header Card */}
+            {/* Clean After-Upload Profile Header Card */}
             <section className="profile-hero">
-                <div className="profile-avatar-wrap">
-                    <span className="profile-avatar-lg">
+                <div className="profile-hero-left">
+                    <label
+                        htmlFor="profile-pic-input"
+                        className="profile-avatar-lg"
+                        title="Click to upload or change photo"
+                    >
                         {avatarUrl ? (
                             <img src={avatarUrl} alt={name || "Profile"} />
                         ) : (
                             getInitials(name || user?.name)
                         )}
-                    </span>
-                    <label
-                        htmlFor="profile-pic-input"
-                        className="profile-avatar-camera"
-                        title="Upload profile picture"
-                    >
-                        📷
                     </label>
                     <input
                         id="profile-pic-input"
@@ -161,55 +174,60 @@ const Profile = () => {
                         hidden
                         onChange={handlePicSelect}
                     />
-                </div>
 
-                <div className="profile-hero-info">
-                    <h2>{user?.name || name || "User"}</h2>
-                    <p>{user?.email || email}</p>
+                    <div className="profile-hero-info">
+                        <h2>{user?.name || name || "User"}</h2>
+                        <div className="profile-hero-role-line">
+                            {roleLabel} · {user?.email || email}
+                        </div>
+                        <div className="profile-hero-date">
+                            {formatDisplayDate()}
+                        </div>
 
-                    <div className="profile-pic-actions">
-                        <label htmlFor="profile-pic-input" className="btn-secondary-sm">
-                            Upload Photo
-                        </label>
-                        {avatarUrl && (
-                            <button
-                                type="button"
-                                className="btn-danger-sm"
-                                onClick={handleRemovePic}
-                            >
-                                Remove Photo
-                            </button>
+                        {isStudent && (user?.githubUrl || user?.linkedinUrl) && (
+                            <div className="profile-social-links">
+                                {user?.githubUrl && (
+                                    <a
+                                        href={user.githubUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="profile-social-pill"
+                                    >
+                                        GitHub ↗
+                                    </a>
+                                )}
+                                {user?.linkedinUrl && (
+                                    <a
+                                        href={user.linkedinUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="profile-social-pill"
+                                    >
+                                        LinkedIn ↗
+                                    </a>
+                                )}
+                            </div>
+                        )}
+
+                        {picNotice && (
+                            <p className="profile-pic-notice">{picNotice}</p>
                         )}
                     </div>
+                </div>
 
-                    {isStudent && (user?.githubUrl || user?.linkedinUrl) && (
-                        <div className="profile-social-links">
-                            {user?.githubUrl && (
-                                <a
-                                    href={user.githubUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="profile-social-pill"
-                                >
-                                    GitHub ↗
-                                </a>
-                            )}
-                            {user?.linkedinUrl && (
-                                <a
-                                    href={user.linkedinUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="profile-social-pill"
-                                >
-                                    LinkedIn ↗
-                                </a>
-                            )}
-                        </div>
+                <div className="profile-right-actions">
+                    <label htmlFor="profile-pic-input" className="btn-secondary-sm">
+                        {avatarUrl ? "Change Photo" : "Upload Photo"}
+                    </label>
+                    {avatarUrl && (
+                        <button
+                            type="button"
+                            className="btn-danger-sm"
+                            onClick={handleRemovePic}
+                        >
+                            Remove
+                        </button>
                     )}
-
-                    <p className="helper-text" style={{ fontSize: "12px", marginTop: "2px" }}>
-                        {picNotice || "JPG, PNG, or WebP (max 2 MB)"}
-                    </p>
                 </div>
             </section>
 

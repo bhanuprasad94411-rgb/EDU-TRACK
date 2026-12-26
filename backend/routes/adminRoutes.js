@@ -5,7 +5,9 @@ const router = express.Router();
 const {
     getAdminDashboard,
     getAllUsers,
-    updateUserRole
+    updateUserRole,
+    getAllCoursesAdmin,
+    updateCourseStatusAdmin
 } = require("../controllers/adminController");
 const {
     authenticateUser,
@@ -32,5 +34,19 @@ router.patch(
     authenticateUser,
     authorizeRoles("admin"),
     updateUserRole
+);
+
+// Course management routes (Admin)
+router.get(
+    "/courses",
+    authenticateUser,
+    authorizeRoles("admin"),
+    getAllCoursesAdmin
+);
+router.patch(
+    "/courses/:courseId/status",
+    authenticateUser,
+    authorizeRoles("admin"),
+    updateCourseStatusAdmin
 );
 module.exports = router;

@@ -4,11 +4,26 @@ const ai = new GoogleGenAI({
     apiKey: process.env.GEMINI_API_KEY
 });
 
-const generateAIQuestions = async (topic, count = 5) => {
+const generateAIQuestions = async (
+    topic,
+    count = 5,
+    difficulty = "Medium",
+    materialContext = null
+) => {
     try {
-        const prompt = `
-        Generate ${count} multiple-choice questions about ${topic}.
+        const materialSection = materialContext
+            ? `
+        Base the questions primarily on the following learning material:
+        - Title: ${materialContext.title}
+        - Type: ${materialContext.type || "Resource"}
+        - Description: ${materialContext.description || "N/A"}
+        ${materialContext.resourceUrl ? `- Reference URL: ${materialContext.resourceUrl}` : ""}
+        `
+            : "";
 
+        const prompt = `
+        Generate ${count} ${difficulty}-level multiple-choice questions about ${topic}.
+        ${materialSection}
         Return ONLY valid JSON in this format:
         {
             "questions": [
@@ -21,7 +36,8 @@ const generateAIQuestions = async (topic, count = 5) => {
                         "Option D"
                     ],
                     "correctAnswer": 0,
-                    "explanation": "Explanation here"
+                    "explanation": "Explanation here",
+                    "difficulty": "${difficulty}"
                 }
             ]
         }
@@ -29,6 +45,7 @@ const generateAIQuestions = async (topic, count = 5) => {
         Rules:
         - Each question must have exactly 4 options.
         - correctAnswer must be an index from 0 to 3.
+        - Difficulty must match: ${difficulty}.
         - Questions must be educational and accurate.
         - Do not include Markdown formatting.
         `;

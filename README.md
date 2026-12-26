@@ -255,6 +255,40 @@ All AI-generated content is subject to verification.
 - Improve the user interface and mobile responsiveness.
 - Introduce additional learning analytics and progress tracking features.
 
+## Submission Details
+
+- **Full Name:** `<Your Full Name>`
+- **Roll Number:** `<Your Roll Number>`
+- **Live Frontend:** https://edu-track-phi-rust.vercel.app/
+- **Live Backend:** https://edutrack-f59z.onrender.com
+- **GitHub Repository:** https://github.com/bhanuprasad94411-rgb/EduTrack
+- **Demonstration Video (max 15 min, audio narration):** `<Add Public Video URL>`
+
+### Test Login Credentials
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `<admin-email>` | `<admin-password>` |
+| Instructor | `<instructor-email>` | `<instructor-password>` |
+| Student | `<student-email>` | `<student-password>` |
+
+### Requirement Completion Checklist
+
+- [x] User authentication (JWT + bcrypt) and role-based access control (Admin, Instructor, Student)
+- [x] Course and learning material management (with inline PDF/Drive/Video preview, edit & delete)
+- [x] Admin management of students, instructors, and courses (search, role change, course activate/deactivate)
+- [x] Request-based student enrollment with Instructor approval, rejection, and removal
+- [x] AI-generated MCQs using Google Gemini with configurable **topic, difficulty (`Easy / Medium / Hard`), learning material context, and count (1–20)**
+- [x] Instructor review, edit, delete, filter, and bulk approval of AI/manual questions
+- [x] Online MCQ assessments with configurable **duration and passing marks**
+- [x] Server-side persistent timer, local auto-save, duplicate submission prevention, and automatic grading
+- [x] Correct answers hidden during active tests and revealed in question-by-question review **after** results release
+- [x] Student & Instructor topic-wise performance analytics calculated from real MongoDB records
+- [x] Personalized learning recommendations for topics scoring below 50%
+- [x] Search, filtering, and downloadable CSV performance report
+- [x] Responsive desktop sidebar + mobile bottom tab bar UI & user Profile (avatar, name, email, password, student social links)
+- [x] Sufficient demonstration data in MongoDB Atlas (users for all 3 roles, courses, materials, questions, assessments, submissions)
+
 ## Repository
 
 **GitHub:** https://github.com/bhanuprasad94411-rgb/EduTrack

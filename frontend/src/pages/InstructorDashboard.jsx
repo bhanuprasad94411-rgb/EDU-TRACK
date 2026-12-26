@@ -244,6 +244,14 @@ const InstructorDashboard = () => {
                             📝 Manage Assessments
                         </button>
 
+                        <button
+                            onClick={() =>
+                                navigate("/instructor/analytics")
+                            }
+                        >
+                            📊 Class Analytics
+                        </button>
+
                     </div>
                 </section>
 

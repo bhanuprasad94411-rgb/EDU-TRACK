@@ -91,6 +91,10 @@ const StudentResult = () => {
                     <p>Percentage</p>
                 </div>
                 <div className="stat-card">
+                    <h3>{result.passingMarks ?? Math.ceil((result.totalMarks || 0) * 0.5)} / {result.totalMarks}</h3>
+                    <p>Passing Marks</p>
+                </div>
+                <div className="stat-card">
                     <h3>{result.status}</h3>
                     <p>Result Status</p>
                 </div>
@@ -114,6 +118,46 @@ const StudentResult = () => {
                     />
                 </div>
             </section>
+
+            {Array.isArray(result.questionReview) && result.questionReview.length > 0 && (
+                <section className="courses-section">
+                    <h2>Question Review (Answers &amp; Explanations)</h2>
+                    {result.questionReview.map((item) => (
+                        <div className="course-card" key={item.questionId || item.number}>
+                            <div className="courses-heading" style={{ marginBottom: 4 }}>
+                                <h3>
+                                    {item.number}. {item.questionText}
+                                </h3>
+                                <span
+                                    className={`status-pill ${
+                                        item.isCorrect ? "status-approved" : "status-rejected"
+                                    }`}
+                                >
+                                    {item.isCorrect ? "Correct" : "Incorrect"}
+                                </span>
+                            </div>
+                            <p>
+                                Topic: {item.topic} • Difficulty: {item.difficulty}
+                            </p>
+                            <p>
+                                <strong>Your Answer:</strong>{" "}
+                                {item.selectedOption !== null
+                                    ? item.options[item.selectedOption]
+                                    : "Not answered"}
+                            </p>
+                            <p>
+                                <strong>Correct Answer:</strong>{" "}
+                                {item.options[item.correctAnswer]}
+                            </p>
+                            {item.explanation && (
+                                <p>
+                                    <strong>Explanation:</strong> {item.explanation}
+                                </p>
+                            )}
+                        </div>
+                    ))}
+                </section>
+            )}
         </AppLayout>
     );
 };

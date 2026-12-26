@@ -3,6 +3,7 @@ const Assessment = require("../models/Assessment");
 const Course = require("../models/Course");
 const Question = require("../models/Question");
 const Submission = require("../models/Submission");
+const Material = require("../models/Material");
 // Create an assessment
 const createAssessment = async (req, res) => {
     try {
@@ -11,7 +12,8 @@ const createAssessment = async (req, res) => {
             description,
             courseId,
             questionIds,
-            duration
+            duration,
+            passingMarks
         } = req.body;
 
         // Validate required fields
@@ -71,6 +73,21 @@ const createAssessment = async (req, res) => {
 
         // One mark per question
         const totalMarks = questions.length;
+        const safePassingMarks =
+            passingMarks !== undefined && passingMarks !== "" && passingMarks !== null
+                ? Number(passingMarks)
+                : Math.ceil(totalMarks * 0.5);
+
+        if (
+            !Number.isFinite(safePassingMarks) ||
+            safePassingMarks < 0 ||
+            safePassingMarks > totalMarks
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: `Passing marks must be between 0 and ${totalMarks}`
+            });
+        }
 
         const assessment = await Assessment.create({
             title,
@@ -79,6 +96,7 @@ const createAssessment = async (req, res) => {
             questions: questionIds,
             duration,
             totalMarks,
+            passingMarks: safePassingMarks,
             createdBy: req.user.id
         });
 
@@ -489,7 +507,9 @@ const getStudentResult = async (req, res) => {
         const submission = await Submission.findOne({
             assessment: assessmentId,
             student: studentId
-        }).populate("assessment", "title totalMarks");
+        })
+            .populate("assessment", "title totalMarks passingMarks")
+            .populate("answers.question", "topic difficulty questionText options correctAnswer explanation");
 
         if (!submission || !submission.submittedAt) {
             return res.status(404).json({
@@ -506,7 +526,35 @@ const getStudentResult = async (req, res) => {
             });
         }
 
-        // Send result to student
+        const requiredPassingMarks =
+            submission.assessment?.passingMarks !== null &&
+            submission.assessment?.passingMarks !== undefined
+                ? submission.assessment.passingMarks
+                : Math.ceil(submission.totalMarks * 0.5);
+
+        const questionReview = (submission.answers || [])
+            .filter(ans => ans.question)
+            .map((ans, index) => {
+                const q = ans.question;
+                const selectedOption =
+                    ans.selectedOption !== undefined ? ans.selectedOption : null;
+                return {
+                    number: index + 1,
+                    questionId: q._id,
+                    topic: q.topic,
+                    difficulty: q.difficulty || "Medium",
+                    questionText: q.questionText,
+                    options: q.options,
+                    selectedOption,
+                    correctAnswer: q.correctAnswer,
+                    isCorrect:
+                        selectedOption !== null &&
+                        selectedOption === q.correctAnswer,
+                    explanation: q.explanation || ""
+                };
+            });
+
+        // Send result + full question review (only after release)
         res.status(200).json({
             success: true,
             message: "Result fetched successfully",
@@ -514,11 +562,13 @@ const getStudentResult = async (req, res) => {
                 assessmentTitle: submission.assessment.title,
                 score: submission.score,
                 totalMarks: submission.totalMarks,
+                passingMarks: requiredPassingMarks,
                 percentage: Number((submission.percentage ?? 0).toFixed(2)),
                 submittedAt: submission.submittedAt,
-                status: submission.percentage >= 50
+                status: submission.score >= requiredPassingMarks
                     ? "Passed"
-                    : "Needs Improvement"
+                    : "Needs Improvement",
+                questionReview
             }
         });
 
@@ -597,13 +647,56 @@ const getStudentAnalytics = async (req, res) => {
             };
         });
 
-        // Generate personalized recommendations
-        const recommendations = topicAnalytics
-            .filter(item => item.percentage < 50)
-            .map(item => ({
+        // Generate personalized recommendations with matching course materials
+        const weakTopics = topicAnalytics.filter(item => item.percentage < 50);
+
+        let enrolledMaterials = [];
+        if (weakTopics.length > 0) {
+            const enrolledCourses = await Course.find({
+                enrolledStudents: studentId,
+                isActive: true
+            }).select("_id");
+
+            const enrolledCourseIds = enrolledCourses.map(c => c._id);
+            if (enrolledCourseIds.length > 0) {
+                enrolledMaterials = await Material.find({
+                    course: { $in: enrolledCourseIds }
+                }).select("title description type resourceUrl");
+            }
+        }
+
+        const recommendations = weakTopics.map(item => {
+            const keywords = item.topic
+                .toLowerCase()
+                .split(/\s+/)
+                .filter(word => word.length > 2);
+
+            const scored = enrolledMaterials
+                .map(mat => {
+                    const haystack = `${mat.title} ${mat.description}`.toLowerCase();
+                    const score = keywords.reduce(
+                        (acc, kw) => (haystack.includes(kw) ? acc + 1 : acc),
+                        0
+                    );
+                    return { mat, score };
+                })
+                .filter(entry => entry.score > 0)
+                .sort((a, b) => b.score - a.score)
+                .slice(0, 3)
+                .map(entry => ({
+                    _id: entry.mat._id,
+                    title: entry.mat.title,
+                    type: entry.mat.type,
+                    resourceUrl: entry.mat.resourceUrl
+                }));
+
+            return {
                 topic: item.topic,
-                message: `Your performance in ${item.topic} is below 50%. Please revise this topic and practice more questions.`
-            }));
+                percentage: item.percentage,
+                message: `Your performance in ${item.topic} is below 50% (${item.percentage}%). Please revise this topic and practice more questions.`,
+                recommendedMaterials: scored
+            };
+        });
 
         res.status(200).json({
             success: true,
@@ -783,15 +876,199 @@ const getAssessmentSubmissions = async (req, res) => {
     }
 };
 
+const deleteAssessment = async (req, res) => {
+    try {
+        const { assessmentId } = req.params;
+        const assessment = await Assessment.findById(assessmentId);
+
+        if (!assessment) {
+            return res.status(404).json({
+                success: false,
+                message: "Assessment not found"
+            });
+        }
+
+        const course = await Course.findById(assessment.course);
+        if (!course || course.instructor.toString() !== req.user.id) {
+            return res.status(403).json({
+                success: false,
+                message: "You are not authorized to delete this assessment"
+            });
+        }
+
+        await Submission.deleteMany({ assessment: assessmentId });
+        await assessment.deleteOne();
+
+        res.status(200).json({
+            success: true,
+            message: "Assessment deleted successfully"
+        });
+    } catch (error) {
+        console.error("Delete assessment error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to delete assessment"
+        });
+    }
+};
+
+const getInstructorAnalytics = async (req, res) => {
+    try {
+        const { courseId } = req.query;
+        const courseQuery = { instructor: req.user.id };
+        if (courseId) courseQuery._id = courseId;
+
+        const courses = await Course.find(courseQuery).select("_id title enrolledStudents");
+        const courseIds = courses.map(c => c._id);
+
+        const assessments = await Assessment.find({
+            course: { $in: courseIds }
+        }).select("_id title course totalMarks passingMarks isPublished");
+
+        const assessmentIds = assessments.map(a => a._id);
+        const submissions = await Submission.find({
+            assessment: { $in: assessmentIds },
+            submittedAt: { $ne: null }
+        })
+            .populate("student", "name email")
+            .populate("assessment", "title totalMarks passingMarks course")
+            .populate("answers.question", "topic difficulty correctAnswer");
+
+        const totalSubmissions = submissions.length;
+        let passedCount = 0;
+        let totalPct = 0;
+        const topicMap = {};
+        const assessmentMap = {};
+
+        submissions.forEach((sub) => {
+            const pct = Number((sub.percentage ?? 0).toFixed(2));
+            totalPct += pct;
+
+            const passing =
+                sub.assessment?.passingMarks !== null &&
+                sub.assessment?.passingMarks !== undefined
+                    ? sub.assessment.passingMarks
+                    : Math.ceil(sub.totalMarks * 0.5);
+
+            const isPassed = sub.score >= passing;
+            if (isPassed) passedCount++;
+
+            const aId = sub.assessment?._id?.toString();
+            if (aId) {
+                if (!assessmentMap[aId]) {
+                    assessmentMap[aId] = {
+                        assessmentId: aId,
+                        title: sub.assessment.title,
+                        submissions: 0,
+                        passed: 0,
+                        totalPercentage: 0
+                    };
+                }
+                assessmentMap[aId].submissions++;
+                if (isPassed) assessmentMap[aId].passed++;
+                assessmentMap[aId].totalPercentage += pct;
+            }
+
+            (sub.answers || []).forEach((ans) => {
+                const q = ans.question;
+                if (!q) return;
+                const topic = q.topic || "General";
+                if (!topicMap[topic]) {
+                    topicMap[topic] = { topic, attempted: 0, correct: 0 };
+                }
+                if (ans.selectedOption !== undefined) {
+                    topicMap[topic].attempted++;
+                    if (ans.selectedOption === q.correctAnswer) {
+                        topicMap[topic].correct++;
+                    }
+                }
+            });
+        });
+
+        const topicAnalytics = Object.values(topicMap)
+            .map((t) => ({
+                ...t,
+                percentage:
+                    t.attempted > 0
+                        ? Number(((t.correct / t.attempted) * 100).toFixed(2))
+                        : 0
+            }))
+            .sort((a, b) => a.percentage - b.percentage);
+
+        const assessmentSummary = Object.values(assessmentMap).map((a) => ({
+            assessmentId: a.assessmentId,
+            title: a.title,
+            submissions: a.submissions,
+            passed: a.passed,
+            failed: a.submissions - a.passed,
+            averagePercentage: Number((a.totalPercentage / a.submissions).toFixed(2))
+        }));
+
+        const recentSubmissions = submissions
+            .sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt))
+            .slice(0, 50)
+            .map((sub) => {
+                const passing =
+                    sub.assessment?.passingMarks !== null &&
+                    sub.assessment?.passingMarks !== undefined
+                        ? sub.assessment.passingMarks
+                        : Math.ceil(sub.totalMarks * 0.5);
+                return {
+                    _id: sub._id,
+                    studentName: sub.student?.name || "Unknown",
+                    studentEmail: sub.student?.email || "-",
+                    assessmentTitle: sub.assessment?.title || "-",
+                    score: sub.score,
+                    totalMarks: sub.totalMarks,
+                    passingMarks: passing,
+                    percentage: Number((sub.percentage ?? 0).toFixed(2)),
+                    status: sub.score >= passing ? "Passed" : "Needs Improvement",
+                    resultReleased: Boolean(sub.resultReleased),
+                    submittedAt: sub.submittedAt
+                };
+            });
+
+        res.status(200).json({
+            success: true,
+            overview: {
+                totalCourses: courses.length,
+                totalAssessments: assessments.length,
+                totalSubmissions,
+                passedCount,
+                failedCount: totalSubmissions - passedCount,
+                averagePercentage:
+                    totalSubmissions > 0
+                        ? Number((totalPct / totalSubmissions).toFixed(2))
+                        : 0,
+                passRate:
+                    totalSubmissions > 0
+                        ? Number(((passedCount / totalSubmissions) * 100).toFixed(2))
+                        : 0
+            },
+            topicAnalytics,
+            assessmentSummary,
+            recentSubmissions
+        });
+    } catch (error) {
+        console.error("Instructor analytics error:", error);
+        res.status(500).json({
+            success: false,
+            message: "Unable to fetch instructor analytics"
+        });
+    }
+};
+
 module.exports = {
     createAssessment,
     getInstructorAssessments,
     publishAssessment,
+    deleteAssessment,
     getStudentAssessments,
     startAssessment,
     submitAssessment,
     releaseAssessmentResults,
     getStudentResult,
     getStudentAnalytics,
-    getAssessmentSubmissions
+    getAssessmentSubmissions,
+    getInstructorAnalytics
 };

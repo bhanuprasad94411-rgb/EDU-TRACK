@@ -15,6 +15,12 @@ const questionSchema = new mongoose.Schema(
             trim: true
         },
 
+        difficulty: {
+            type: String,
+            enum: ["Easy", "Medium", "Hard"],
+            default: "Medium"
+        },
+
         questionText: {
             type: String,
             required: true

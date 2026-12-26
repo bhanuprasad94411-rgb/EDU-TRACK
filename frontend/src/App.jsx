@@ -3,6 +3,7 @@ import { useAuth } from "./context/AuthContext";
 import Login from "./pages/Login";
 import InstructorDashboard from "./pages/InstructorDashboard";
 import InstructorStudents from "./pages/InstructorStudents";
+import InstructorAnalytics from "./pages/InstructorAnalytics";
 import Materials from "./pages/Materials";
 import QuestionBank from "./pages/QuestionBank";
 import AIQuestionGenerator from "./pages/AIQuestionGenerator";
@@ -136,6 +137,14 @@ function App() {
               element={
                   <ProtectedRoute allowedRole="instructor">
                       <InstructorStudents />
+                  </ProtectedRoute>
+              }
+          />
+          <Route
+              path="/instructor/analytics"
+              element={
+                  <ProtectedRoute allowedRole="instructor">
+                      <InstructorAnalytics />
                   </ProtectedRoute>
               }
           />

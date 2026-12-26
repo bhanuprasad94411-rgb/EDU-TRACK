@@ -31,6 +31,27 @@ export const AuthProvider = ({ children }) => {
         };
 
         checkLogin();
+
+        // Keep auth state synchronized across multiple open tabs
+        const handleStorageChange = async (event) => {
+            if (event.key !== "token") return;
+
+            if (!event.newValue) {
+                setUser(null);
+                return;
+            }
+
+            try {
+                const response = await API.get("/auth/me");
+                setUser(response.data.user);
+            } catch {
+                localStorage.removeItem("token");
+                setUser(null);
+            }
+        };
+
+        window.addEventListener("storage", handleStorageChange);
+        return () => window.removeEventListener("storage", handleStorageChange);
     }, []);
 
     const login = async (email, password) => {

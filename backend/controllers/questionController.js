@@ -2,6 +2,7 @@
 const Question = require("../models/Question");
 const Course = require("../models/Course");
 const Assessment = require("../models/Assessment");
+const Material = require("../models/Material");
 const { generateAIQuestions } = require("../services/geminiService");
 // 1. CREATE QUESTION (Instructor only)
 const createQuestion = async (req, res) => {
@@ -9,6 +10,7 @@ const createQuestion = async (req, res) => {
         const {
             courseId,
             topic,
+            difficulty,
             questionText,
             options,
             correctAnswer,
@@ -66,9 +68,13 @@ const createQuestion = async (req, res) => {
             });
         }
 
+        const validDifficulties = ["Easy", "Medium", "Hard"];
+        const safeDifficulty = validDifficulties.includes(difficulty) ? difficulty : "Medium";
+
         const question = await Question.create({
             course: courseId,
             topic,
+            difficulty: safeDifficulty,
             questionText,
             options,
             correctAnswer,
@@ -190,15 +196,18 @@ const updateQuestionStatus = async (req, res) => {
 };
 const generateQuestionsWithAI = async (req, res) => {
     try {
-        const { courseId, topic, count } = req.body;
+        const { courseId, topic, count, difficulty, materialId } = req.body;
 
         // Validate input
-        if (!courseId || !topic) {
+        if (!courseId || (!topic && !materialId)) {
             return res.status(400).json({
                 success: false,
-                message: "Please provide courseId and topic"
+                message: "Please provide courseId and either a topic or a learning material"
             });
         }
+
+        const validDifficulties = ["Easy", "Medium", "Hard"];
+        const safeDifficulty = validDifficulties.includes(difficulty) ? difficulty : "Medium";
 
         const questionCount = Number(count || 5);
 
@@ -229,10 +238,38 @@ const generateQuestionsWithAI = async (req, res) => {
             });
         }
 
+        let materialContext = null;
+        if (materialId) {
+            const material = await Material.findOne({
+                _id: materialId,
+                course: courseId
+            }).select("title description type resourceUrl");
+
+            if (!material) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Selected learning material not found for this course"
+                });
+            }
+
+            materialContext = {
+                title: material.title,
+                description: material.description,
+                type: material.type,
+                resourceUrl: material.resourceUrl
+            };
+        }
+
+        const effectiveTopic = (topic && topic.trim())
+            ? topic.trim()
+            : materialContext.title;
+
         // Generate questions using Gemini
         const generatedQuestions = await generateAIQuestions(
-            topic,
-            questionCount
+            effectiveTopic,
+            questionCount,
+            safeDifficulty,
+            materialContext
         );
 
         // Validate AI response
@@ -258,7 +295,8 @@ const generateQuestionsWithAI = async (req, res) => {
 
             return {
                 course: courseId,
-                topic,
+                topic: effectiveTopic,
+                difficulty: safeDifficulty,
                 questionText: q.questionText,
                 options: q.options,
                 correctAnswer: q.correctAnswer,
@@ -293,7 +331,7 @@ const generateQuestionsWithAI = async (req, res) => {
 };
 const updateQuestion = async (req, res) => {
     try {
-        const { topic, questionText, options, correctAnswer, explanation } = req.body;
+        const { topic, difficulty, questionText, options, correctAnswer, explanation } = req.body;
 
         const question = await Question.findById(req.params.questionId);
         if (!question) {
@@ -356,6 +394,15 @@ const updateQuestion = async (req, res) => {
                 });
             }
             question.questionText = String(questionText).trim();
+        }
+        if (difficulty !== undefined) {
+            if (!["Easy", "Medium", "Hard"].includes(difficulty)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Difficulty must be Easy, Medium, or Hard"
+                });
+            }
+            question.difficulty = difficulty;
         }
         if (explanation !== undefined) question.explanation = explanation;
 

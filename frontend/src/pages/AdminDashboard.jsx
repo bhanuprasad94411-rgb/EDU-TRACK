@@ -10,26 +10,31 @@ const AdminDashboard = () => {
 
     const [statistics, setStatistics] = useState(null);
     const [users, setUsers] = useState([]);
+    const [courses, setCourses] = useState([]);
 
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedRole, setSelectedRole] = useState("all");
+    const [courseSearch, setCourseSearch] = useState("");
 
     const [loading, setLoading] = useState(true);
     const [updatingUser, setUpdatingUser] = useState("");
+    const [updatingCourse, setUpdatingCourse] = useState("");
     const [error, setError] = useState("");
     const [message, setMessage] = useState("");
 
     useEffect(() => {
         const fetchAdminData = async () => {
             try {
-                const [dashboardResponse, usersResponse] =
+                const [dashboardResponse, usersResponse, coursesResponse] =
                     await Promise.all([
                         API.get("/admin/dashboard"),
-                        API.get("/admin/users")
+                        API.get("/admin/users"),
+                        API.get("/admin/courses")
                     ]);
 
                 setStatistics(dashboardResponse.data.statistics);
                 setUsers(usersResponse.data.users || []);
+                setCourses(coursesResponse.data.courses || []);
             } catch (err) {
                 setError(
                     err.response?.data?.message ||
@@ -42,6 +47,32 @@ const AdminDashboard = () => {
 
         fetchAdminData();
     }, []);
+
+    const handleToggleCourseStatus = async (courseId, nextStatus) => {
+        setError("");
+        setMessage("");
+        setUpdatingCourse(courseId);
+
+        try {
+            const response = await API.patch(
+                `/admin/courses/${courseId}/status`,
+                { isActive: nextStatus }
+            );
+            setCourses((prev) =>
+                prev.map((c) =>
+                    c._id === courseId ? { ...c, isActive: response.data.course.isActive } : c
+                )
+            );
+            setMessage(response.data.message || "Course status updated!");
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to update course status."
+            );
+        } finally {
+            setUpdatingCourse("");
+        }
+    };
 
     const handleRoleChange = async (userId, newRole) => {
         setError("");
@@ -336,6 +367,93 @@ const AdminDashboard = () => {
                     <p className="admin-table-footer">
                         Showing {filteredUsers.length} of {users.length} registered users
                     </p>
+                </section>
+
+                {/* Course Management */}
+                <section className="admin-section" id="courses">
+                    <div className="admin-section-heading">
+                        <div>
+                            <h2>Course Management</h2>
+                            <p>View all platform courses, instructors, enrollments, and active status.</p>
+                        </div>
+                        <span className="admin-user-count">
+                            {courses.length} Courses
+                        </span>
+                    </div>
+
+                    <div className="admin-filters">
+                        <input
+                            type="search"
+                            placeholder="Search courses by title, category, or instructor..."
+                            value={courseSearch}
+                            onChange={(e) => setCourseSearch(e.target.value)}
+                        />
+                    </div>
+
+                    <div className="admin-table-container">
+                        <table className="admin-users-table">
+                            <thead>
+                                <tr>
+                                    <th>Course</th>
+                                    <th>Instructor</th>
+                                    <th>Enrolled</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {courses
+                                    .filter((c) => {
+                                        const q = courseSearch.trim().toLowerCase();
+                                        if (!q) return true;
+                                        return (
+                                            (c.title || "").toLowerCase().includes(q) ||
+                                            (c.category || "").toLowerCase().includes(q) ||
+                                            (c.instructor?.name || "").toLowerCase().includes(q)
+                                        );
+                                    })
+                                    .map((course) => (
+                                        <tr key={course._id}>
+                                            <td>
+                                                <strong>{course.title}</strong>
+                                                <div className="helper-text" style={{ fontSize: 11.5 }}>
+                                                    {course.category} • {course.level}
+                                                </div>
+                                            </td>
+                                            <td>{course.instructor?.name || "-"}</td>
+                                            <td>
+                                                {course.enrolledCount} enrolled
+                                                {course.pendingCount > 0 && ` • ${course.pendingCount} pending`}
+                                            </td>
+                                            <td>
+                                                <span
+                                                    className={`status-pill ${
+                                                        course.isActive ? "status-approved" : "status-rejected"
+                                                    }`}
+                                                >
+                                                    {course.isActive ? "Active" : "Inactive"}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <button
+                                                    type="button"
+                                                    className={course.isActive ? "btn-danger-sm" : "btn-primary-sm"}
+                                                    disabled={updatingCourse === course._id}
+                                                    onClick={() =>
+                                                        handleToggleCourseStatus(
+                                                            course._id,
+                                                            !course.isActive
+                                                        )
+                                                    }
+                                                >
+                                                    {course.isActive ? "Deactivate" : "Activate"}
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </section>
 
         </AppLayout>
