@@ -26,6 +26,25 @@ const enrollmentSchema = new mongoose.Schema(
       min: 0,
       max: 100,
     },
+    status: {
+      type: String,
+      enum: ['pending', 'approved', 'rejected'],
+      default: 'approved', // Keep existing enrollments approved by default
+      index: true,
+    },
+    requestedAt: {
+      type: Date,
+      default: Date.now,
+    },
+    reviewedAt: {
+      type: Date,
+      default: null,
+    },
+    reviewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
     enrolledAt: {
       type: Date,
       default: Date.now,

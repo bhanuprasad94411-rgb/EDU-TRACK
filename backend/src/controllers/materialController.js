@@ -30,7 +30,10 @@ exports.listMaterials = async (req, res, next) => {
       filter.course = courseId ? courseId : { $in: assigned };
       if (courseId) await ensureCourseAccess(courseId, req.user);
     } else if (req.user.role === 'student') {
-      const enrolled = await Enrollment.distinct('course', { student: req.user._id });
+      const enrolled = await Enrollment.distinct('course', {
+        student: req.user._id,
+        $or: [{ status: 'approved' }, { status: { $exists: false } }],
+      });
       filter.course = courseId ? courseId : { $in: enrolled };
       if (courseId) await ensureCourseAccess(courseId, req.user);
     } else if (courseId) {

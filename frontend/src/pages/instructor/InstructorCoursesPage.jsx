@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Plus, BookOpen, Layers, Trash2, Users } from 'lucide-react';
+import { Plus, BookOpen, Layers, Trash2, Users, CheckCircle2, XCircle, Clock } from 'lucide-react';
 import api, { getErrorMessage } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { LoadingSpinner, EmptyState, Modal } from '../../components/UI';
@@ -109,6 +109,16 @@ export default function InstructorCoursesPage() {
     }
   };
 
+  const reviewRequest = async (studentId, decision) => {
+    try {
+      const res = await api.patch(`/courses/${selected}/enroll/${studentId}/review`, { decision });
+      toast.success(res.data.message);
+      await Promise.all([loadDetail(selected), loadCourses()]);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
   if (loading) return <LoadingSpinner />;
 
   return (
@@ -149,7 +159,12 @@ export default function InstructorCoursesPage() {
                   marginBottom: 6,
                 }}
               >
-                <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>{c.title}</div>
+                <div className="flex-row" style={{ justifyContent: 'space-between', gap: 6 }}>
+                  <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>{c.title}</div>
+                  {c.pendingCount > 0 && (
+                    <span className="badge badge-warning">{c.pendingCount} pending</span>
+                  )}
+                </div>
                 <div style={{ fontSize: 12, color: '#64748b', marginTop: 3 }}>
                   {c.code} · {c.studentCount} students · {c.topicCount} topics
                 </div>
@@ -214,6 +229,53 @@ export default function InstructorCoursesPage() {
                       )}
                     </div>
                   ))
+                )}
+
+                <h4 style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 26 }}>
+                  <Clock size={17} color="#d97706" /> Pending Enrollment Requests ({detail.pendingEnrollments?.length || 0})
+                </h4>
+                {!detail.pendingEnrollments?.length ? (
+                  <p style={{ color: '#64748b', fontSize: 14 }}>No pending enrollment requests for this course.</p>
+                ) : (
+                  <div className="table-wrap" style={{ marginBottom: 14 }}>
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Student</th>
+                          <th>Email</th>
+                          <th>Requested</th>
+                          <th>Decision</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {detail.pendingEnrollments.map((e) => (
+                          <tr key={e._id}>
+                            <td style={{ fontWeight: 600 }}>{e.student?.name}</td>
+                            <td style={{ color: '#64748b' }}>{e.student?.email}</td>
+                            <td style={{ fontSize: 12, color: '#64748b' }}>
+                              {new Date(e.requestedAt || e.createdAt).toLocaleDateString()}
+                            </td>
+                            <td>
+                              <div className="flex-row" style={{ gap: 6 }}>
+                                <button
+                                  className="btn btn-success btn-sm"
+                                  onClick={() => reviewRequest(e.student?._id, 'approved')}
+                                >
+                                  <CheckCircle2 size={14} /> Approve
+                                </button>
+                                <button
+                                  className="btn btn-danger-ghost btn-sm"
+                                  onClick={() => reviewRequest(e.student?._id, 'rejected')}
+                                >
+                                  <XCircle size={14} /> Reject
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
                 )}
 
                 <h4 style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 26 }}>

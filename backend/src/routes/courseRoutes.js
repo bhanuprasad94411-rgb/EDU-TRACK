@@ -8,6 +8,7 @@ const router = express.Router();
 
 router.use(protect);
 router.get('/', ctrl.listCourses);
+router.get('/pending-requests', authorize('admin', 'instructor'), ctrl.listPendingRequests);
 router.get('/:id', ctrl.getCourse);
 router.post(
   '/',
@@ -22,6 +23,8 @@ router.post(
 );
 router.put('/:id', authorize('admin', 'instructor'), ctrl.updateCourse);
 router.delete('/:id', authorize('admin'), ctrl.deleteCourse);
+router.post('/:id/request-enrollment', authorize('student'), ctrl.requestEnrollment);
+router.patch('/:id/enroll/:studentId/review', authorize('admin', 'instructor'), ctrl.reviewEnrollment);
 router.post('/:id/enroll', authorize('admin', 'instructor'), ctrl.enrollStudent);
 router.delete('/:id/enroll/:studentId', authorize('admin', 'instructor'), ctrl.unenrollStudent);
 router.post('/:id/materials/:materialId/progress', authorize('student'), ctrl.toggleMaterialProgress);

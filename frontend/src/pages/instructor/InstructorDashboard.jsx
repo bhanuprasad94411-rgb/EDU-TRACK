@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpen,
@@ -7,6 +7,9 @@ import {
   TrendingUp,
   Sparkles,
   AlertTriangle,
+  Bell,
+  CheckCircle2,
+  XCircle,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -24,15 +27,40 @@ import { LoadingSpinner, StatCard } from '../../components/UI';
 export default function InstructorDashboard() {
   const toast = useToast();
   const [data, setData] = useState(null);
+  const [pendingRequests, setPendingRequests] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    api
-      .get('/analytics/instructor')
-      .then((res) => setData(res.data.data))
-      .catch((err) => toast.error(getErrorMessage(err)))
-      .finally(() => setLoading(false));
+  const loadAll = useCallback(async () => {
+    try {
+      const [statsRes, reqRes] = await Promise.all([
+        api.get('/analytics/instructor'),
+        api.get('/courses/pending-requests'),
+      ]);
+      setData(statsRes.data.data);
+      setPendingRequests(reqRes.data.data || []);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
   }, [toast]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const handleReview = async (reqItem, decision) => {
+    try {
+      const res = await api.patch(
+        `/courses/${reqItem.course?._id}/enroll/${reqItem.student?._id}/review`,
+        { decision }
+      );
+      toast.success(res.data.message);
+      await loadAll();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
 
   if (loading) return <LoadingSpinner label="Loading instructor dashboard..." />;
   if (!data) return null;
@@ -88,6 +116,51 @@ export default function InstructorDashboard() {
           bg="#ecfdf5"
         />
       </div>
+
+      {pendingRequests.length > 0 && (
+        <div className="card" style={{ marginBottom: 20, borderLeft: '4px solid #d97706' }}>
+          <div className="card-header">
+            <div className="flex-row">
+              <Bell size={20} color="#d97706" />
+              <div>
+                <h3 className="card-title">Course Approval Requests ({pendingRequests.length})</h3>
+                <p className="card-subtitle">
+                  Students waiting for your approval to access your assigned courses
+                </p>
+              </div>
+            </div>
+            <Link to="/instructor/courses" className="btn btn-ghost btn-sm">Open Courses</Link>
+          </div>
+          {pendingRequests.map((item) => (
+            <div key={item._id} className="rec-card">
+              <div>
+                <div className="flex-row flex-wrap" style={{ gap: 6, marginBottom: 4 }}>
+                  <span className="badge badge-warning">Approval Needed</span>
+                  <span className="badge badge-neutral">{item.course?.code}</span>
+                </div>
+                <div style={{ fontSize: 14, color: '#1e293b' }}>
+                  <strong>{item.student?.name}</strong> ({item.student?.email}) requested enrollment in{' '}
+                  <strong>{item.course?.title}</strong>.
+                </div>
+              </div>
+              <div className="flex-row" style={{ gap: 6 }}>
+                <button
+                  className="btn btn-success btn-sm"
+                  onClick={() => handleReview(item, 'approved')}
+                >
+                  <CheckCircle2 size={14} /> Approve
+                </button>
+                <button
+                  className="btn btn-danger-ghost btn-sm"
+                  onClick={() => handleReview(item, 'rejected')}
+                >
+                  <XCircle size={14} /> Reject
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="grid-asym">
         <div className="card">

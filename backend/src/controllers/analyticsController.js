@@ -133,7 +133,10 @@ exports.getInstructorAnalytics = async (req, res, next) => {
     const courseIds = courses.map((c) => c._id);
 
     const [enrollments, assessments, results] = await Promise.all([
-      Enrollment.find({ course: { $in: courseIds } }).lean(),
+      Enrollment.find({
+        course: { $in: courseIds },
+        $or: [{ status: 'approved' }, { status: { $exists: false } }],
+      }).lean(),
       Assessment.find({ course: { $in: courseIds } }).select('title course status totalMarks passingMarks').lean(),
       AssessmentResult.find({ course: { $in: courseIds } })
         .populate('student', 'name email studentId')
@@ -268,7 +271,10 @@ exports.getStudentAnalytics = async (req, res, next) => {
       req.params.studentId && req.user.role !== 'student' ? req.params.studentId : req.user._id;
 
     const [enrollments, results, recommendations] = await Promise.all([
-      Enrollment.find({ student: studentId }).populate('course', 'title code thumbnailColor').lean(),
+      Enrollment.find({
+        student: studentId,
+        $or: [{ status: 'approved' }, { status: { $exists: false } }],
+      }).populate('course', 'title code thumbnailColor').lean(),
       AssessmentResult.find({ student: studentId })
         .populate('assessment', 'title')
         .populate('course', 'title code')

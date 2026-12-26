@@ -20,7 +20,10 @@ exports.listAssessments = async (req, res, next) => {
       filter.course = courseId ? courseId : { $in: assigned };
       if (courseId) await ensureCourseAccess(courseId, req.user);
     } else if (req.user.role === 'student') {
-      const enrolled = await Enrollment.distinct('course', { student: req.user._id });
+      const enrolled = await Enrollment.distinct('course', {
+        student: req.user._id,
+        $or: [{ status: 'approved' }, { status: { $exists: false } }],
+      });
       filter.course = courseId ? courseId : { $in: enrolled };
       if (courseId) await ensureCourseAccess(courseId, req.user);
       filter.status = 'published';
@@ -306,7 +309,11 @@ exports.startAttempt = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Published assessment not found.' });
     }
 
-    const enrolled = await Enrollment.findOne({ student: req.user._id, course: assessment.course._id });
+    const enrolled = await Enrollment.findOne({
+      student: req.user._id,
+      course: assessment.course._id,
+      $or: [{ status: 'approved' }, { status: { $exists: false } }],
+    });
     if (!enrolled) {
       return res.status(403).json({ success: false, message: 'You are not enrolled in this course.' });
     }
