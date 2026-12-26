@@ -2,6 +2,12 @@
 
 A full-stack MERN web application designed for the **DIGIT IT** technical assignment. EduTrack provides three role-based portals (**Admin**, **Instructor**, **Student**), AI-assisted MCQ generation with mandatory instructor approval, server-verified timed assessments, automatic grading, live MongoDB analytics dashboards, CSV reporting, and personalized learning recommendations for topics scored below 50%.
 
+## Live Deployment & Repository
+- **Frontend (Vercel):** https://edu-track-indol.vercel.app/
+- **Backend (Render):** https://edu-track-backend-eh4k.onrender.com
+- **Health Check:** https://edu-track-backend-eh4k.onrender.com/api/health
+- **GitHub Repository:** https://github.com/bhanuprasad94411-rgb/EDU-TRACK
+
 ---
 
 ## Table of Contents
@@ -145,7 +151,7 @@ OPENAI_MODEL=gpt-4o-mini
 
 ### `frontend/.env` (for production deployment)
 ```env
-VITE_API_URL=https://your-backend-url.onrender.com/api
+VITE_API_URL=https://edu-track-backend-eh4k.onrender.com/api
 ```
 
 ---

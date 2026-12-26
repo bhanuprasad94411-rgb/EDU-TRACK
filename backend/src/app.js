@@ -25,7 +25,7 @@ app.use(
 
 const allowedOrigins = [
   'http://localhost:5173',
-  'https://edu-track-phi-rust.vercel.app',
+  'https://edu-track-indol.vercel.app',
   ...(process.env.CLIENT_URL || '')
     .split(',')
     .map((o) => o.trim().replace(/\/$/, ''))

@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const DEFAULT_PROD_API = 'https://edutrack-f59z.onrender.com/api';
+const DEFAULT_PROD_API = 'https://edu-track-backend-eh4k.onrender.com/api';
 const rawApiUrl = (import.meta.env.VITE_API_URL || '').trim().replace(/\/$/, '');
 const baseURL = rawApiUrl || (import.meta.env.PROD ? DEFAULT_PROD_API : '/api');
 
