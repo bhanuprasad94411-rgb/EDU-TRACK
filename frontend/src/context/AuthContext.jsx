@@ -1,101 +1,75 @@
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import api from '../api/client';
 
-import { createContext, useContext, useEffect, useState } from "react";
-import API from "../services/api";
+const AuthContext = createContext(null);
 
-const AuthContext = createContext();
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem('edutrack_user');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [token, setToken] = useState(() => localStorage.getItem('edutrack_token'));
+  const [loading, setLoading] = useState(Boolean(localStorage.getItem('edutrack_token')));
 
-export const AuthProvider = ({ children }) => {
-    const [user, setUser] = useState(null);
-    const [loading, setLoading] = useState(false);
-    const [authLoading, setAuthLoading] = useState(true);
+  const persistSession = (newToken, newUser) => {
+    localStorage.setItem('edutrack_token', newToken);
+    localStorage.setItem('edutrack_user', JSON.stringify(newUser));
+    setToken(newToken);
+    setUser(newUser);
+  };
 
-    // Restore login after refreshing the page
-    useEffect(() => {
-        const checkLogin = async () => {
-            const token = localStorage.getItem("token");
+  const logout = useCallback(() => {
+    localStorage.removeItem('edutrack_token');
+    localStorage.removeItem('edutrack_user');
+    setToken(null);
+    setUser(null);
+  }, []);
 
-            if (!token) {
-                setAuthLoading(false);
-                return;
-            }
-
-            try {
-                const response = await API.get("/auth/me");
-                setUser(response.data.user);
-            } catch {
-                localStorage.removeItem("token");
-                setUser(null);
-            }finally {
-                setAuthLoading(false);
-            }
-        };
-
-        checkLogin();
-
-        // Keep auth state synchronized across multiple open tabs
-        const handleStorageChange = async (event) => {
-            if (event.key !== "token") return;
-
-            if (!event.newValue) {
-                setUser(null);
-                return;
-            }
-
-            try {
-                const response = await API.get("/auth/me");
-                setUser(response.data.user);
-            } catch {
-                localStorage.removeItem("token");
-                setUser(null);
-            }
-        };
-
-        window.addEventListener("storage", handleStorageChange);
-        return () => window.removeEventListener("storage", handleStorageChange);
-    }, []);
-
-    const login = async (email, password) => {
-        setLoading(true);
-
-        try {
-            const response = await API.post("/auth/login", {
-                email,
-                password
-            });
-
-            const { token, user } = response.data;
-
-            localStorage.setItem("token", token);
-            setUser(user);
-
-            return { success: true, user };
-        } catch (error) {
-            return {
-                success: false,
-                message: error.response?.data?.message || "Login failed"
-            };
-        } finally {
-            setLoading(false);
-        }
+  useEffect(() => {
+    const verify = async () => {
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const res = await api.get('/auth/me');
+        setUser(res.data.user);
+        localStorage.setItem('edutrack_user', JSON.stringify(res.data.user));
+      } catch {
+        logout();
+      } finally {
+        setLoading(false);
+      }
     };
+    verify();
+  }, [token, logout]);
 
-    const logout = () => {
-        localStorage.removeItem("token");
-        setUser(null);
-    };
+  const login = async (email, password) => {
+    const res = await api.post('/auth/login', { email, password });
+    persistSession(res.data.token, res.data.user);
+    return res.data.user;
+  };
 
-    const updateUser = (updatedUser) => {
-        setUser(updatedUser);
-    };
+  const register = async (payload) => {
+    const res = await api.post('/auth/register', payload);
+    persistSession(res.data.token, res.data.user);
+    return res.data.user;
+  };
 
-    return (
-        <AuthContext.Provider
-            value={{ user, login, logout, updateUser, loading, authLoading }}
-        >
-            {children}
-        </AuthContext.Provider>
-    );
-};
+  const updateUser = (updatedUser) => {
+    setUser(updatedUser);
+    localStorage.setItem('edutrack_user', JSON.stringify(updatedUser));
+  };
 
-// eslint-disable-next-line react-refresh/only-export-components
+  return (
+    <AuthContext.Provider value={{ user, token, loading, login, register, logout, updateUser }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
 export const useAuth = () => useContext(AuthContext);

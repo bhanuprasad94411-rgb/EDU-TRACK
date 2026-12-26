@@ -1,300 +1,240 @@
-# EduTrack – Student Learning and Performance Analytics Platform
+# EduTrack — AI-Powered Student Learning and Performance Analytics Platform
 
-EduTrack is a full-stack web application designed to improve the learning experience through course management, AI-powered question generation, online assessments, automatic grading, and student performance analytics.
-
-The platform provides three user roles: **Admin, Instructor, and Student**, each with role-specific features and access permissions.
-
-## Live Application
-
-- **Frontend:** https://edu-track-phi-rust.vercel.app/
-- **Backend:** https://edutrack-f59z.onrender.com
-- **GitHub Repository:** https://github.com/bhanuprasad94411-rgb/EduTrack
-
-## Features
-
-### 1. Admin
-
-- View dashboard statistics.
-- View all registered users.
-- Search and filter users.
-- Manage user roles.
-- Monitor total users, students, instructors, courses, and assessments.
-
-### 2. Instructor
-
-- Create and manage courses.
-- Review, approve, or reject student course enrollment requests.
-- Add, edit, delete, and preview learning materials (PDFs, Google Drive links, YouTube/direct videos, and web links).
-- Create, edit, delete, and review question banks with status filters and bulk approval.
-- Generate up to 20 multiple-choice questions per batch using Google Gemini AI and review them inline.
-- Create and publish assessments with live question-count totals.
-- Monitor student submissions and release assessment results.
-
-### 3. Student
-
-- Register and log in securely (minimum 8-character password).
-- Browse active courses and request enrollment (unlocked once approved by the instructor).
-- Access and preview course learning materials inline (PDFs, Google Drive links, videos).
-- Attempt timed multiple-choice assessments with locally auto-saved answers and clear attempt status (`Start Test` / `Resume Test` / `View Result`).
-- Submit assessments and receive automatically calculated, rounded scores.
-- View results after instructor release.
-- Track topic-wise performance with visual mastery progress bars.
-- Receive recommendations for topics scoring below 50%.
-
-## Technology Stack
-
-| Layer | Technologies |
-|---|---|
-| Frontend | React.js, Vite, CSS |
-| Backend | Node.js, Express.js |
-| Database | MongoDB Atlas, Mongoose |
-| Authentication | JWT, bcryptjs |
-| API Communication | Axios |
-| AI Integration | Google Gemini API |
-| Version Control | Git, GitHub |
-| Frontend Deployment | Vercel |
-| Backend Deployment | Render |
-
-## Project Structure
-
-```text
-EduTrack/
-│
-├── backend/
-│   ├── config/
-│   ├── controllers/
-│   ├── middleware/
-│   ├── models/
-│   ├── routes/
-│   ├── scripts/
-│   ├── services/
-│   ├── .gitignore
-│   ├── package.json
-│   └── server.js
-│
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── assets/
-│   │   ├── components/
-│   │   │   ├── AppLayout.jsx
-│   │   │   └── MaterialPreview.jsx
-│   │   ├── context/
-│   │   ├── pages/
-│   │   │   └── ... (including StudentCourses.jsx)
-│   │   └── services/
-│   ├── package.json
-│   └── vite.config.js
-│
-└── .gitignore
-```
-
-## Installation and Setup
-
-### Prerequisites
-
-- Node.js and npm
-- MongoDB Atlas account
-- Google Gemini API key
-- Git
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/bhanuprasad94411-rgb/EduTrack.git
-cd EduTrack
-```
-
-### 2. Backend Setup
-
-Navigate to the backend folder:
-
-```bash
-cd backend
-npm install
-```
-
-Create a `.env` file inside the backend folder and configure the following variables:
-
-```env
-PORT=5000
-MONGODB_URI=your_mongodb_connection_string
-JWT_SECRET=your_jwt_secret
-GEMINI_API_KEY=your_gemini_api_key
-
-TEST_ADMIN_EMAIL=your_admin_email
-TEST_ADMIN_PASSWORD=your_admin_password
-TEST_INSTRUCTOR_EMAIL=your_instructor_email
-TEST_INSTRUCTOR_PASSWORD=your_instructor_password
-```
-
-Replace the placeholder values with your own credentials. Never upload the `.env` file or expose API keys, passwords, or database credentials on GitHub.
-
-Start the backend server:
-
-```bash
-npm start
-```
-
-The backend runs locally at:
-
-`http://localhost:5000`
-
-### 3. Frontend Setup
-
-Open another terminal and navigate to the frontend folder:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Open the local URL displayed by Vite in your browser.
-
-### 4. Frontend Environment Configuration
-
-The frontend uses the `VITE_API_URL` environment variable to communicate with the backend.
-
-For local development, the default API URL is:
-
-```env
-VITE_API_URL=http://localhost:5000/api
-```
-
-For production deployment, configure the following environment variable in Vercel (Type: **Config**):
-
-```env
-VITE_API_URL=https://edutrack-f59z.onrender.com/api
-```
-
-In MongoDB Atlas, allow **Network Access** from Render (`0.0.0.0/0`) and add `MONGODB_URI`, `JWT_SECRET`, and `GEMINI_API_KEY` in Render's **Environment** settings.
-
-## Production Deployment
-
-EduTrack is deployed using the following services:
-
-- **Frontend Hosting:** Vercel
-- **Backend Hosting:** Render
-- **Database Hosting:** MongoDB Atlas
-
-The React frontend communicates with the Express backend through REST APIs. MongoDB Atlas stores user information, courses, learning materials, questions, assessments, submissions, and performance data.
-
-The backend exposes a health-check endpoint:
-
-`https://edutrack-f59z.onrender.com/api/health`
-
-## AI Integration
-
-EduTrack integrates the Google Gemini API to generate educational multiple-choice questions based on instructor-provided topics.
-
-The AI question generation workflow includes:
-
-1. Instructor selects a course and enters a topic.
-2. The application sends the topic and question count to the backend.
-3. The backend communicates with the Gemini API.
-4. Generated questions are stored in MongoDB with pending status.
-5. Instructors review and approve or reject the generated questions.
-6. Only approved questions can be used in assessments.
-
-AI-generated content may require verification for accuracy. Instructor approval helps ensure the quality of assessment questions.
-
-## Security and Assessment Rules
-
-- Passwords are hashed using bcrypt.
-- JWT-based authentication is implemented.
-- Role-based access control restricts protected operations using the user's current role loaded from MongoDB.
-- Students can access course materials and assessments only after their enrollment request is approved by the course instructor.
-- Assessment timers use server-side expiry timestamps and persist across page refreshes; in-progress answers auto-save locally in the browser.
-- A short grace period ensures automatic timer submissions complete cleanly.
-- Duplicate assessment submissions and duplicate enrollment requests are prevented.
-- Correct answers are not exposed during active assessments.
-- Assessment results remain hidden until released by the instructor.
-- Questions already used in an assessment cannot be deleted.
-- Admin, instructor, and student operations are restricted according to their roles.
-
-## Assessment and Performance Analytics
-
-EduTrack provides timed MCQ assessments and automatic grading.
-
-After a student submits an assessment:
-
-- Answers are evaluated by the backend.
-- Scores and percentages are calculated automatically.
-- Results are stored in MongoDB.
-- Students can view results after the instructor releases them.
-
-The analytics module calculates topic-wise student performance using assessment submission data.
-
-Topics where student performance is below 50% are identified, and recommendations are provided to encourage revision and additional practice.
-
-## AI Usage Declaration
-
-Google Gemini AI is integrated into EduTrack for generating educational multiple-choice questions.
-
-AI-generated questions are stored with pending status and require instructor review and approval before being used in assessments.
-
-AI assistance was also used during development for technical guidance, debugging, code explanations, and implementation support.
-
-All AI-generated content is subject to verification.
-
-## Current Limitations
-
-- Render's free backend instance may spin down after inactivity, resulting in a delay during the first request.
-- AI question generation depends on Gemini API availability and valid API credentials.
-- Analytics depend on recorded assessment submissions and released results.
-- Learning recommendations currently use a simple 50% performance threshold.
-- The application currently supports multiple-choice question assessments.
-
-## Future Enhancements
-
-- Add advanced student performance reports and visualizations.
-- Support additional assessment question types.
-- Improve personalized learning recommendations using AI.
-- Add downloadable student performance reports.
-- Improve the user interface and mobile responsiveness.
-- Introduce additional learning analytics and progress tracking features.
-
-## Submission Details
-
-- **Full Name:** `<Your Full Name>`
-- **Roll Number:** `<Your Roll Number>`
-- **Live Frontend:** https://edu-track-phi-rust.vercel.app/
-- **Live Backend:** https://edutrack-f59z.onrender.com
-- **GitHub Repository:** https://github.com/bhanuprasad94411-rgb/EduTrack
-- **Demonstration Video (max 15 min, audio narration):** `<Add Public Video URL>`
-
-### Test Login Credentials
-
-| Role | Email | Password |
-|---|---|---|
-| Admin | `<admin-email>` | `<admin-password>` |
-| Instructor | `<instructor-email>` | `<instructor-password>` |
-| Student | `<student-email>` | `<student-password>` |
-
-### Requirement Completion Checklist
-
-- [x] User authentication (JWT + bcrypt) and role-based access control (Admin, Instructor, Student)
-- [x] Course and learning material management (with inline PDF/Drive/Video preview, edit & delete)
-- [x] Admin management of students, instructors, and courses (search, role change, course activate/deactivate)
-- [x] Request-based student enrollment with Instructor approval, rejection, and removal
-- [x] AI-generated MCQs using Google Gemini with configurable **topic, difficulty (`Easy / Medium / Hard`), learning material context, and count (1–20)**
-- [x] Instructor review, edit, delete, filter, and bulk approval of AI/manual questions
-- [x] Online MCQ assessments with configurable **duration and passing marks**
-- [x] Server-side persistent timer, local auto-save, duplicate submission prevention, and automatic grading
-- [x] Correct answers hidden during active tests and revealed in question-by-question review **after** results release
-- [x] Student & Instructor topic-wise performance analytics calculated from real MongoDB records
-- [x] Personalized learning recommendations for topics scoring below 50%
-- [x] Search, filtering, and downloadable CSV performance report
-- [x] Responsive desktop sidebar + mobile bottom tab bar UI & user Profile (avatar, name, email, password, student social links)
-- [x] Sufficient demonstration data in MongoDB Atlas (users for all 3 roles, courses, materials, questions, assessments, submissions)
-
-## Repository
-
-**GitHub:** https://github.com/bhanuprasad94411-rgb/EduTrack
-
-**Live Application:** https://edu-track-phi-rust.vercel.app/
+A full-stack MERN web application designed for the **DIGIT IT** technical assignment. EduTrack provides three role-based portals (**Admin**, **Instructor**, **Student**), AI-assisted MCQ generation with mandatory instructor approval, server-verified timed assessments, automatic grading, live MongoDB analytics dashboards, CSV reporting, and personalized learning recommendations for topics scored below 50%.
 
 ---
 
-**Developed as a Full-Stack Student Learning and Performance Analytics Platform.**
+## Table of Contents
+1. [Problem Statement & Objectives](#problem-statement--objectives)
+2. [Key Features](#key-features)
+3. [Technology Stack](#technology-stack)
+4. [System Architecture & Folder Structure](#system-architecture--folder-structure)
+5. [Database Design](#database-design)
+6. [Getting Started (Local Setup)](#getting-started-local-setup)
+7. [Environment Variables](#environment-variables)
+8. [Test Credentials](#test-credentials)
+9. [AI Integration & Fallback Strategy](#ai-integration--fallback-strategy)
+10. [API Documentation](#api-documentation)
+11. [Requirement Completion Checklist](#requirement-completion-checklist)
+12. [AI Usage Declaration](#ai-usage-declaration)
+13. [Deployment Guide & Known Limitations](#deployment-guide--known-limitations)
+
+---
+
+## Problem Statement & Objectives
+Traditional LMS platforms track completion without closing the feedback loop between assessment performance and targeted study material. **EduTrack** solves this by:
+- Empowering instructors to generate 4-option MCQs with AI (and optionally ground them in uploaded PDFs) while enforcing **human-in-the-loop approval** before publishing.
+- Running secure, tamper-resistant online assessments with **backend-authoritative timers** and **duplicate submission prevention**.
+- Computing real-time performance analytics directly from MongoDB.
+- Automatically recommending **topic-matched learning materials** whenever a student scores **below 50%** in any topic.
+
+---
+
+## Key Features
+- **Authentication & RBAC:** JWT auth, bcrypt hashing, session persistence, profile/password management, protected routes, and strict role guards (`admin`, `instructor`, `student`).
+- **Admin Module:** Live platform KPIs, pass/fail pie chart, course enrollment & score bar chart, activity feed, CRUD/activate/deactivate/search/filter/sort/paginate for Students & Instructors, Course CRUD with instructor assignment and student enrollment, and CSV report exports.
+- **Instructor Module:** Assigned course & topic/subtopic management, PDF/video/link material management with PDF text extraction (`pdf-parse`), dedicated **AI Question Studio** (generate, edit, regenerate, approve, reject, delete), Assessment builder (only approved questions allowed), publish/unpublish toggle, result release control, submission viewer, topic accuracy & student ranking analytics.
+- **Student Module:** Personalized dashboard, enrolled course viewer with material progress tracking, instructions modal, one-question-at-a-time assessment runner with palette, **server-synced countdown timer surviving page refresh**, auto-submit on expiry, automatic grading, gated answer review (hidden until instructor releases results), date-filtered result history, and **<50% weak-topic recommendations** with viewed/resolved tracking.
+
+---
+
+## Technology Stack
+- **Frontend:** React 18, Vite 6, React Router DOM 7, Axios, Context API, CSS3 (responsive navy/white/purple SaaS design), Recharts, Lucide React
+- **Backend:** Node.js, Express.js 4, JWT (`jsonwebtoken`), `bcryptjs`, `express-validator`, `multer`, `pdf-parse`, `helmet`, `cors`, `morgan`
+- **Database:** MongoDB + Mongoose ODM (11 collections with references, unique compound indexes, and text indexes)
+- **AI Integration:** Google Gemini API / OpenAI API (configurable via `AI_PROVIDER` env var) + deterministic smart template fallback
+
+---
+
+## System Architecture & Folder Structure
+```text
+c:\demo-digit\
+├── backend/
+│   ├── .env.example
+│   ├── package.json
+│   ├── uploads/                    # Uploaded PDFs (gitignored)
+│   └── src/
+│       ├── config/db.js            # MongoDB connection
+│       ├── models/                 # 11 Mongoose schemas
+│       ├── middleware/             # auth, errorHandler, upload, validate
+│       ├── controllers/            # Route handlers
+│       ├── routes/                 # Express REST routers
+│       ├── services/               # aiService, gradingService, recommendationService
+│       ├── utils/                  # seed.js, activityLogger.js, csv.js
+│       ├── app.js                  # Express app wiring
+│       └── server.js               # Entry point
+└── frontend/
+    ├── .env.example
+    ├── index.html
+    ├── vite.config.js              # Dev proxy to backend :5000
+    └── src/
+        ├── api/client.js           # Axios instance + JWT interceptor
+        ├── context/                # AuthContext, ToastContext
+        ├── components/             # ProtectedRoute, UI primitives
+        ├── layouts/                # Responsive DashboardLayout
+        ├── pages/
+        │   ├── auth/               # LoginPage, RegisterPage
+        │   ├── admin/              # AdminDashboard, ManageUsersPage, AdminCoursesPage, AdminAnalyticsPage
+        │   ├── instructor/         # InstructorDashboard, Courses, Materials, AIQuestionGenerator, Assessments, Analytics
+        │   ├── student/            # StudentDashboard, Courses, CourseDetail, Assessments, Runner, Results, ResultDetail, Recommendations, Analytics
+        │   └── shared/             # ProfilePage
+        ├── styles/global.css
+        ├── App.jsx
+        └── main.jsx
+```
+
+---
+
+## Database Design
+All 11 Mongoose models live in `backend/src/models/`:
+1. **User** — `name`, `email` (unique), `passwordHash`, `role`, `isActive`, `department`, `studentId`, `bio`, `phone`, `lastLoginAt`
+2. **Course** — `title`, `code` (unique), `description`, `category`, `difficulty`, `instructor` (ref User), `isActive`, `thumbnailColor`, `createdBy`
+3. **Enrollment** — `student` + `course` (unique compound index), `completedMaterials[]`, `progressPercent`, `enrolledAt`
+4. **Topic** — `course` (ref Course), `title`, `description`, `order`, `subtopics[]`
+5. **LearningMaterial** — `course`, `topic`, `subtopic`, `title`, `description`, `type` (`pdf|video|link`), `fileUrl`, `externalUrl`, `extractedText` (select: false), `views`
+6. **Question** — `course`, `topic`, `questionText`, `options[4]`, `correctAnswerIndex`, `explanation`, `difficulty`, `marks`, `source` (`manual|ai`), `status` (`draft|approved|rejected`), `aiProvider`, `approvedBy`
+7. **Assessment** — `title`, `course`, `topic`, `durationMinutes`, `totalMarks`, `passingMarks`, `questionCount`, `difficulty`, `questions[]`, `status` (`draft|published|archived`), `resultsReleased`
+8. **AssessmentAttempt** — `assessment` + `student` (unique compound index), `startedAt`, `expiresAt`, `submittedAt`, `status`, `autoSubmitted`, `answers[]`
+9. **AssessmentResult** — `attempt` (unique), `assessment` + `student` (unique compound index), `course`, `totalQuestions`, `correctCount`, `incorrectCount`, `unansweredCount`, `totalMarks`, `obtainedMarks`, `passingMarks`, `percentage`, `passed`, `topicBreakdown[]`, `answersDetail[]`
+10. **Recommendation** — `student` + `topic` + `material` (unique compound index), `course`, `topicTitle`, `scorePercent`, `message`, `status` (`active|viewed|resolved`), `viewedAt`, `resolvedAt`
+11. **Activity** — `user`, `role`, `action`, `entityType`, `entityId`, `description`, `metadata`
+
+---
+
+## Getting Started (Local Setup)
+
+### Prerequisites
+- Node.js 18+
+- MongoDB running locally on `mongodb://127.0.0.1:27017` (or a MongoDB Atlas URI)
+
+### 1. Backend Setup
+```bash
+cd backend
+npm install
+cp .env.example .env      # Update JWT_SECRET & optional AI keys
+npm run seed              # Seeds demo users, courses, materials, results & recommendations
+npm run dev               # Runs on http://localhost:5000
+```
+
+### 2. Frontend Setup
+```bash
+cd frontend
+npm install
+npm run dev               # Runs on http://localhost:5173 (proxies /api to :5000)
+```
+
+---
+
+## Environment Variables
+### `backend/.env`
+```env
+PORT=5000
+NODE_ENV=development
+MONGODB_URI=mongodb://127.0.0.1:27017/edutrack
+JWT_SECRET=replace_with_a_strong_random_secret_min_32_chars
+JWT_EXPIRES_IN=7d
+CLIENT_URL=http://localhost:5173
+
+# Optional AI API credentials (uses smart fallback if unset)
+AI_PROVIDER=auto          # gemini | openai | auto
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-2.0-flash
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-4o-mini
+```
+
+### `frontend/.env` (for production deployment)
+```env
+VITE_API_URL=https://your-backend-url.onrender.com/api
+```
+
+---
+
+## Test Credentials
+| Role | Name | Email | Password |
+|------|------|-------|----------|
+| **Admin** | Dr. Kavita Nair | `admin@edutrack.demo` | `Admin@123` |
+| **Instructor** | Prof. Arjun Mehta | `arjun.mehta@edutrack.demo` | `Instructor@123` |
+| **Instructor** | Prof. Meera Iyer | `meera.iyer@edutrack.demo` | `Instructor@123` |
+| **Student** | Aarav Sharma | `aarav.sharma@edutrack.demo` | `Student@123` |
+| **Student** | Diya Patel | `diya.patel@edutrack.demo` | `Student@123` |
+| **Student** | Rohan Verma | `rohan.verma@edutrack.demo` | `Student@123` |
+| **Student** | Sneha Reddy | `sneha.reddy@edutrack.demo` | `Student@123` |
+| **Student** | Vikram Joshi | `vikram.joshi@edutrack.demo` | `Student@123` |
+
+*(All data is fictional demonstration data.)*
+
+---
+
+## AI Integration & Fallback Strategy
+- All AI requests execute strictly on the **backend** (`backend/src/services/aiService.js`). API keys are never sent to the client.
+- When `GEMINI_API_KEY` or `OPENAI_API_KEY` is configured, EduTrack calls the respective API and validates the returned 4-option MCQ JSON array.
+- If no key is set or the upstream AI service fails/times out, EduTrack gracefully falls back to an internal topic- and keyword-aware smart template generator and shows a clear notice banner in the UI.
+- **Every AI-generated question is saved with `status: "draft"`** and cannot be attached to an assessment or seen by students until an instructor explicitly approves it.
+
+---
+
+## API Documentation
+| Group | Method & Endpoint | Access | Description |
+|-------|-------------------|--------|-------------|
+| Health | `GET /api/health` | Public | API & AI status |
+| Auth | `POST /api/auth/register` | Public | Register student |
+| Auth | `POST /api/auth/login` | Public | Login & receive JWT |
+| Auth | `GET /api/auth/me` | Auth | Current user |
+| Auth | `PUT /api/auth/profile` | Auth | Update profile |
+| Auth | `PUT /api/auth/password` | Auth | Change password |
+| Users | `GET /api/users` | Admin/Inst | Search, filter, sort, paginate users |
+| Users | `POST/PUT/DELETE /api/users` | Admin | Manage students & instructors |
+| Courses | `GET /api/courses`, `GET /api/courses/:id` | Auth | Role-scoped course list & detail |
+| Courses | `POST/PUT/DELETE /api/courses` | Admin/Inst | Manage courses |
+| Courses | `POST /api/courses/:id/enroll` | Admin/Inst | Enroll student |
+| Courses | `POST /api/courses/:id/materials/:materialId/progress` | Student | Toggle completion |
+| Topics | `GET/POST/PUT/DELETE /api/topics` | Auth / Inst | Manage topics & subtopics |
+| Materials | `GET/POST/PUT/DELETE /api/materials` | Auth / Inst | Upload PDFs (`multipart/form-data`) & links |
+| Questions | `GET/POST/PUT/DELETE /api/questions` | Admin/Inst | Question bank CRUD |
+| Questions | `POST /api/questions/generate-ai` | Admin/Inst | Generate draft AI MCQs |
+| Questions | `POST /api/questions/:id/regenerate` | Admin/Inst | Regenerate single question |
+| Questions | `PATCH /api/questions/:id/approve` | Admin/Inst | Approve/reject question |
+| Assessments | `GET/POST/PUT/DELETE /api/assessments` | Auth / Inst | Manage assessments |
+| Assessments | `PATCH /api/assessments/:id/publish` | Admin/Inst | Publish / unpublish |
+| Assessments | `PATCH /api/assessments/:id/release-results` | Admin/Inst | Toggle answer visibility |
+| Assessments | `POST /api/assessments/:id/start` | Student | Start/resume timed attempt (no answers exposed) |
+| Assessments | `PUT /api/assessments/:id/attempt/progress` | Student | Auto-save selected option |
+| Assessments | `POST /api/assessments/:id/submit` | Student | Auto-grade & prevent duplicates |
+| Results | `GET /api/assessments/results/my` | Student | Result history with date filter |
+| Results | `GET /api/assessments/results/:resultId` | Auth | Result report (gating answer review) |
+| Recommendations | `GET /api/recommendations` | Student | Active/resolved <50% topic recs |
+| Recommendations | `PATCH /api/recommendations/:id/view` | Student | Mark recommendation viewed |
+| Analytics | `GET /api/analytics/admin|instructor|student` | Role | Live MongoDB aggregations |
+| Reports | `GET /api/analytics/reports/export?type=students|courses|topics` | Admin/Inst | CSV download |
+
+---
+
+## Requirement Completion Checklist
+- [x] Three roles (Admin, Instructor, Student) with JWT + bcrypt + RBAC
+- [x] Session persistence & profile/password management
+- [x] Admin CRUD for students, instructors, and courses + enrollments
+- [x] Instructor course, topic/subtopic, and learning material management (PDF upload + links + videos)
+- [x] Dedicated AI Question Studio with edit, regenerate, delete, and mandatory draft-to-approved workflow
+- [x] Online assessment runner with one MCQ at a time, palette, prev/next, and server-synced timer surviving refresh
+- [x] Duplicate submission prevention (unique compound DB index + 409 check)
+- [x] Automatic backend grading and gated answer visibility (`resultsReleased`)
+- [x] Recharts analytics dashboards powered by live MongoDB data
+- [x] Mandatory `< 50%` topic-wise personalized recommendations with viewed/resolved tracking
+- [x] Search, filtering, sorting, pagination, and CSV report exports
+- [x] Responsive desktop/tablet/mobile UI
+- [x] Fictional seed data & automated end-to-end API verification
+
+---
+
+## AI Usage Declaration
+- External AI integration (`GEMINI_API_KEY` / `OPENAI_API_KEY`) is optional and runs strictly on the backend to generate draft MCQs for instructor review.
+- An intelligent local fallback template generator ensures the platform remains fully demonstrable offline or without API keys.
+
+---
+
+## Deployment Guide & Known Limitations
+- **Backend:** Deploy `backend/` on Render as a Web Service (`npm start`), configure `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, and optional AI keys.
+- **Frontend:** Deploy `frontend/` on Vercel or Render Static Site (`npm run build`, output dir `dist`), configure `VITE_API_URL`.
+- **Database:** MongoDB Atlas M0 cluster.
+- **Known Limitations:** Uploaded PDFs are stored on the local backend filesystem (`backend/uploads/`); for ephemeral cloud hosts like Render free tier, swap Multer storage to AWS S3 or Cloudinary for persistent file storage across redeploys.

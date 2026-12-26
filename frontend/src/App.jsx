@@ -1,182 +1,154 @@
-import { Routes, Route, Navigate} from "react-router-dom";
-import { useAuth } from "./context/AuthContext";
-import Login from "./pages/Login";
-import InstructorDashboard from "./pages/InstructorDashboard";
-import InstructorStudents from "./pages/InstructorStudents";
-import InstructorAnalytics from "./pages/InstructorAnalytics";
-import Materials from "./pages/Materials";
-import QuestionBank from "./pages/QuestionBank";
-import AIQuestionGenerator from "./pages/AIQuestionGenerator";
-import AssessmentManagement from "./pages/AssessmentManagement";
-import StudentAssessments from "./pages/StudentAssessments";
-import TakeAssessment from "./pages/TakeAssessment";
-import StudentResult from "./pages/StudentResult";
-import StudentAnalytics from "./pages/StudentAnalytics";
-import AdminDashboard from "./pages/AdminDashboard";
-import StudentDashboard from "./pages/StudentDashboard";
-import Register from "./pages/Register";
-import StudentMaterials from "./pages/StudentMaterials";
-import StudentCourses from "./pages/StudentCourses";
-import Profile from "./pages/Profile";
+import React from 'react';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
+import ProtectedRoute from './components/ProtectedRoute';
+import DashboardLayout from './layouts/DashboardLayout';
 
-const ProtectedRoute = ({ children, allowedRole }) => {
-    const { user, authLoading } = useAuth();
+import LoginPage from './pages/auth/LoginPage';
+import RegisterPage from './pages/auth/RegisterPage';
+import ProfilePage from './pages/shared/ProfilePage';
 
-    if (authLoading) {
-        return <p>Checking login...</p>;
-    }
+import AdminDashboard from './pages/admin/AdminDashboard';
+import ManageUsersPage from './pages/admin/ManageUsersPage';
+import AdminCoursesPage from './pages/admin/AdminCoursesPage';
+import AdminAnalyticsPage from './pages/admin/AdminAnalyticsPage';
 
-    if (!user) {
-        return <Navigate to="/" replace />;
-    }
+import InstructorDashboard from './pages/instructor/InstructorDashboard';
+import InstructorCoursesPage from './pages/instructor/InstructorCoursesPage';
+import InstructorMaterialsPage from './pages/instructor/InstructorMaterialsPage';
+import AIQuestionGeneratorPage from './pages/instructor/AIQuestionGeneratorPage';
+import InstructorAssessmentsPage from './pages/instructor/InstructorAssessmentsPage';
+import InstructorAnalyticsPage from './pages/instructor/InstructorAnalyticsPage';
 
-    if (allowedRole && user.role !== allowedRole) {
-        return <Navigate to={`/${user.role}`} replace />;
-    }
+import StudentDashboard from './pages/student/StudentDashboard';
+import StudentCoursesPage from './pages/student/StudentCoursesPage';
+import StudentCourseDetailPage from './pages/student/StudentCourseDetailPage';
+import StudentAssessmentsPage from './pages/student/StudentAssessmentsPage';
+import AssessmentRunnerPage from './pages/student/AssessmentRunnerPage';
+import ResultDetailPage from './pages/student/ResultDetailPage';
+import StudentResultsPage from './pages/student/StudentResultsPage';
+import StudentRecommendationsPage from './pages/student/StudentRecommendationsPage';
+import StudentAnalyticsPage from './pages/student/StudentAnalyticsPage';
 
-    return children;
-};
-
-function App() {
-    return (
-        <Routes>
-    <Route path="/" element={<Login />} />
-
-    <Route path="/register" element={<Register />} />
-            <Route
-              path="/profile"
-              element={
-                  <ProtectedRoute>
-                      <Profile />
-                  </ProtectedRoute>
-              }
-          />
-            <Route
-              path="/student/assessments"
-              element={
-                  <ProtectedRoute allowedRole="student">
-                      <StudentAssessments />
-                  </ProtectedRoute>
-              }
-          />
-          <Route
-                path="/student/courses"
-                element={
-                    <ProtectedRoute allowedRole="student">
-                        <StudentCourses />
-                    </ProtectedRoute>
-                }
-            />
-          <Route
-                path="/student/materials"
-                element={
-                    <ProtectedRoute allowedRole="student">
-                        <StudentMaterials />
-                    </ProtectedRoute>
-                }
-            />
-            <Route
-                    path="/admin"
-                    element={
-                        <ProtectedRoute allowedRole="admin">
-                            <AdminDashboard />
-                        </ProtectedRoute>
-                    }
-                />
-          <Route
-            path="/student/assessments/:assessmentId/result"
-            element={
-                <ProtectedRoute allowedRole="student">
-                    <StudentResult />
-                </ProtectedRoute>
-            }
-        />
-        <Route
-          path="/student/analytics"
-          element={
-              <ProtectedRoute allowedRole="student">
-                  <StudentAnalytics />
-              </ProtectedRoute>
-          }
-      />
-          <Route
-              path="/student/assessments/:assessmentId/start"
-              element={
-                  <ProtectedRoute allowedRole="student">
-                      <TakeAssessment />
-                  </ProtectedRoute>
-              }
-          />
-            <Route
-                  path="/instructor/ai-generator"
-                  element={
-                      <ProtectedRoute allowedRole="instructor">
-                          <AIQuestionGenerator />
-                      </ProtectedRoute>
-                  }
-              />
-              <Route
-                    path="/instructor/assessments"
-                    element={
-                        <ProtectedRoute allowedRole="instructor">
-                            <AssessmentManagement />
-                        </ProtectedRoute>
-                    }
-                />
-                      <Route
-              path="/instructor"
-              element={
-                  <ProtectedRoute allowedRole="instructor">
-                      <InstructorDashboard />
-                  </ProtectedRoute>
-              }
-          />
-
-          <Route
-              path="/instructor/students"
-              element={
-                  <ProtectedRoute allowedRole="instructor">
-                      <InstructorStudents />
-                  </ProtectedRoute>
-              }
-          />
-          <Route
-              path="/instructor/analytics"
-              element={
-                  <ProtectedRoute allowedRole="instructor">
-                      <InstructorAnalytics />
-                  </ProtectedRoute>
-              }
-          />
-          <Route
-              path="/instructor/materials"
-              element={
-                  <ProtectedRoute allowedRole="instructor">
-                      <Materials />
-                  </ProtectedRoute>
-              }
-          />
-          <Route
-              path="/instructor/questions"
-              element={
-                  <ProtectedRoute allowedRole="instructor">
-                      <QuestionBank />
-                  </ProtectedRoute>
-              }
-          />
-
-            <Route
-                path="/student"
-                element={
-                    <ProtectedRoute allowedRole="student">
-                        <StudentDashboard />
-                    </ProtectedRoute>
-                }
-            />
-
-            <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-    );
+function RootRedirect() {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user) return <Navigate to="/login" replace />;
+  return <Navigate to={`/${user.role}`} replace />;
 }
 
-export default App;
+export default function App() {
+  return (
+    <BrowserRouter>
+      <ToastProvider>
+        <AuthProvider>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/" element={<RootRedirect />} />
+
+            {/* Shared authenticated layout */}
+            <Route
+              element={
+                <ProtectedRoute>
+                  <DashboardLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route path="/profile" element={<ProfilePage />} />
+
+              {/* Admin routes */}
+              <Route
+                path="/admin"
+                element={<ProtectedRoute roles={['admin']}><AdminDashboard /></ProtectedRoute>}
+              />
+              <Route
+                path="/admin/students"
+                element={<ProtectedRoute roles={['admin']}><ManageUsersPage role="student" /></ProtectedRoute>}
+              />
+              <Route
+                path="/admin/instructors"
+                element={<ProtectedRoute roles={['admin']}><ManageUsersPage role="instructor" /></ProtectedRoute>}
+              />
+              <Route
+                path="/admin/courses"
+                element={<ProtectedRoute roles={['admin']}><AdminCoursesPage /></ProtectedRoute>}
+              />
+              <Route
+                path="/admin/analytics"
+                element={<ProtectedRoute roles={['admin']}><AdminAnalyticsPage /></ProtectedRoute>}
+              />
+
+              {/* Instructor routes */}
+              <Route
+                path="/instructor"
+                element={<ProtectedRoute roles={['instructor']}><InstructorDashboard /></ProtectedRoute>}
+              />
+              <Route
+                path="/instructor/courses"
+                element={<ProtectedRoute roles={['instructor']}><InstructorCoursesPage /></ProtectedRoute>}
+              />
+              <Route
+                path="/instructor/materials"
+                element={<ProtectedRoute roles={['instructor']}><InstructorMaterialsPage /></ProtectedRoute>}
+              />
+              <Route
+                path="/instructor/ai-questions"
+                element={<ProtectedRoute roles={['instructor']}><AIQuestionGeneratorPage /></ProtectedRoute>}
+              />
+              <Route
+                path="/instructor/assessments"
+                element={<ProtectedRoute roles={['instructor']}><InstructorAssessmentsPage /></ProtectedRoute>}
+              />
+              <Route
+                path="/instructor/analytics"
+                element={<ProtectedRoute roles={['instructor']}><InstructorAnalyticsPage /></ProtectedRoute>}
+              />
+
+              {/* Student routes */}
+              <Route
+                path="/student"
+                element={<ProtectedRoute roles={['student']}><StudentDashboard /></ProtectedRoute>}
+              />
+              <Route
+                path="/student/courses"
+                element={<ProtectedRoute roles={['student']}><StudentCoursesPage /></ProtectedRoute>}
+              />
+              <Route
+                path="/student/courses/:id"
+                element={<ProtectedRoute roles={['student']}><StudentCourseDetailPage /></ProtectedRoute>}
+              />
+              <Route
+                path="/student/assessments"
+                element={<ProtectedRoute roles={['student']}><StudentAssessmentsPage /></ProtectedRoute>}
+              />
+              <Route
+                path="/student/assessments/:id/take"
+                element={<ProtectedRoute roles={['student']}><AssessmentRunnerPage /></ProtectedRoute>}
+              />
+              <Route
+                path="/student/results"
+                element={<ProtectedRoute roles={['student']}><StudentResultsPage /></ProtectedRoute>}
+              />
+              <Route
+                path="/student/results/:resultId"
+                element={<ProtectedRoute roles={['student']}><ResultDetailPage /></ProtectedRoute>}
+              />
+              <Route
+                path="/student/recommendations"
+                element={<ProtectedRoute roles={['student']}><StudentRecommendationsPage /></ProtectedRoute>}
+              />
+              <Route
+                path="/student/analytics"
+                element={<ProtectedRoute roles={['student']}><StudentAnalyticsPage /></ProtectedRoute>}
+              />
+            </Route>
+
+            <Route path="*" element={<RootRedirect />} />
+          </Routes>
+        </AuthProvider>
+      </ToastProvider>
+    </BrowserRouter>
+  );
+}
