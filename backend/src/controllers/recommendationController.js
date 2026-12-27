@@ -3,16 +3,18 @@ const LearningMaterial = require('../models/LearningMaterial');
 
 exports.listMyRecommendations = async (req, res, next) => {
   try {
-    const { includeResolved = 'false' } = req.query;
+    const { includeResolved = 'false', courseId = '', topicId = '' } = req.query;
     const filter = { student: req.user._id };
     if (includeResolved !== 'true') {
       filter.status = { $in: ['active', 'viewed'] };
     }
+    if (courseId) filter.course = courseId;
+    if (topicId) filter.topic = topicId;
 
     const recs = await Recommendation.find(filter)
       .populate('course', 'title code')
       .populate('topic', 'title')
-      .populate('material', 'title description type externalUrl fileUrl fileName')
+      .populate('material', 'title description type subtopic externalUrl fileUrl fileName')
       .sort({ scorePercent: 1, updatedAt: -1 })
       .lean();
 

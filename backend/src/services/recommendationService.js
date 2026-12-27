@@ -1,20 +1,43 @@
 const LearningMaterial = require('../models/LearningMaterial');
 const Recommendation = require('../models/Recommendation');
 const AssessmentResult = require('../models/AssessmentResult');
+const Question = require('../models/Question');
 
 const WEAK_TOPIC_THRESHOLD = 50;
 
 /**
  * Recompute personalized recommendations for a student in a specific course
- * based on their latest cumulative topic-wise performance.
+ * based on their latest cumulative topic/subtopic performance.
  * Rule:
- *   - Topic average < 50%  -> recommend ONLY materials belonging to that topic.
+ *   - Topic average < 50%  -> recommend ONLY materials matching the specific weak
+ *     subtopic(s) (or question sourceMaterial). Fall back to parent topic materials
+ *     only if no subtopic-specific material exists.
  *   - Topic average >= 50% -> resolve any existing active/viewed recommendations for that topic.
  */
 const updateRecommendationsForStudent = async (studentId, courseId, topicBreakdown = []) => {
   // Compute latest cumulative topic scores across all results for this student & course
   const allResults = await AssessmentResult.find({ student: studentId, course: courseId }).lean();
   const topicStats = new Map();
+  const subtopicStats = new Map(); // topicId -> Map(subtopicName -> { total, correct })
+  const missedSourceMaterials = new Map(); // topicId -> Set(materialId)
+
+  // Collect all question IDs from answersDetail to pinpoint exact subtopics missed
+  const allQuestionIds = [];
+  for (const res of allResults) {
+    for (const d of res.answersDetail || []) {
+      if (d.question) allQuestionIds.push(d.question);
+    }
+  }
+
+  const questionMap = new Map();
+  if (allQuestionIds.length > 0) {
+    const questions = await Question.find({ _id: { $in: allQuestionIds } })
+      .select('topic subtopic sourceMaterial')
+      .lean();
+    for (const q of questions) {
+      questionMap.set(String(q._id), q);
+    }
+  }
 
   for (const res of allResults) {
     for (const tb of res.topicBreakdown || []) {
@@ -24,6 +47,25 @@ const updateRecommendationsForStudent = async (studentId, courseId, topicBreakdo
       prev.correct += tb.correct;
       prev.topicTitle = tb.topicTitle || prev.topicTitle;
       topicStats.set(tid, prev);
+    }
+
+    for (const d of res.answersDetail || []) {
+      const q = questionMap.get(String(d.question));
+      if (!q) continue;
+      const tid = String(q.topic);
+      const sub = (q.subtopic || '').trim();
+      if (sub) {
+        if (!subtopicStats.has(tid)) subtopicStats.set(tid, new Map());
+        const sMap = subtopicStats.get(tid);
+        const cur = sMap.get(sub) || { total: 0, correct: 0 };
+        cur.total += 1;
+        if (d.isCorrect) cur.correct += 1;
+        sMap.set(sub, cur);
+      }
+      if (!d.isCorrect && q.sourceMaterial) {
+        if (!missedSourceMaterials.has(tid)) missedSourceMaterials.set(tid, new Set());
+        missedSourceMaterials.get(tid).add(String(q.sourceMaterial));
+      }
     }
   }
 
@@ -41,15 +83,65 @@ const updateRecommendationsForStudent = async (studentId, courseId, topicBreakdo
     const pct = stats.total > 0 ? Math.round((stats.correct / stats.total) * 100) : 0;
 
     if (pct < WEAK_TOPIC_THRESHOLD) {
-      const materials = await LearningMaterial.find({ course: courseId, topic: topicId }).lean();
+      // Narrow down to the specific weak subtopic(s) within this topic when available
+      const sMap = subtopicStats.get(topicId);
+      const weakSubtopics = [];
+      if (sMap) {
+        for (const [subName, st] of sMap.entries()) {
+          const subPct = st.total > 0 ? Math.round((st.correct / st.total) * 100) : 0;
+          if (subPct < WEAK_TOPIC_THRESHOLD) {
+            weakSubtopics.push(subName);
+          }
+        }
+      }
+
+      const sourceMatIds = Array.from(missedSourceMaterials.get(topicId) || []);
+      let materials = [];
+
+      if (sourceMatIds.length > 0 || weakSubtopics.length > 0) {
+        const orConds = [];
+        if (sourceMatIds.length > 0) orConds.push({ _id: { $in: sourceMatIds } });
+        if (weakSubtopics.length > 0) {
+          orConds.push({ subtopic: { $in: weakSubtopics } });
+          orConds.push({ title: { $in: weakSubtopics } });
+        }
+        materials = await LearningMaterial.find({
+          course: courseId,
+          topic: topicId,
+          $or: orConds,
+        }).lean();
+      }
+
+      // Fallback only when no specific subtopic/source material matched
+      if (materials.length === 0) {
+        materials = await LearningMaterial.find({ course: courseId, topic: topicId }).lean();
+      }
+
+      const targetMatIds = materials.map((m) => m._id);
+
+      // Remove stale active/viewed recommendations in this topic that are NOT targeted
+      if (targetMatIds.length > 0) {
+        await Recommendation.deleteMany({
+          student: studentId,
+          course: courseId,
+          topic: topicId,
+          status: { $in: ['active', 'viewed'] },
+          material: { $nin: targetMatIds },
+        });
+      }
+
+      const labelText =
+        weakSubtopics.length > 0 ? `${stats.topicTitle} (${weakSubtopics.join(', ')})` : stats.topicTitle;
+
       for (const mat of materials) {
-        const message = `You scored ${pct}% in "${stats.topicTitle}". Reviewing "${mat.title}" is recommended to strengthen this topic.`;
+        const specificLabel = mat.subtopic || stats.topicTitle;
+        const message = `You scored ${pct}% in "${labelText}". Reviewing "${mat.title}" is recommended to strengthen ${specificLabel}.`;
         await Recommendation.findOneAndUpdate(
           { student: studentId, topic: topicId, material: mat._id },
           {
             $set: {
               course: courseId,
-              topicTitle: stats.topicTitle,
+              topicTitle: mat.subtopic || stats.topicTitle,
               scorePercent: pct,
               message,
               resolvedAt: null,

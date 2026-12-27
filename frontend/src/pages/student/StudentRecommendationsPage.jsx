@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { Lightbulb, ExternalLink, CheckCircle2 } from 'lucide-react';
 import api, { getErrorMessage, API_ORIGIN } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
@@ -8,6 +8,7 @@ export default function StudentRecommendationsPage() {
   const toast = useToast();
   const [recs, setRecs] = useState([]);
   const [includeResolved, setIncludeResolved] = useState(false);
+  const [selectedTopic, setSelectedTopic] = useState('');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
@@ -27,6 +28,20 @@ export default function StudentRecommendationsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const topicOptions = useMemo(() => {
+    const set = new Set();
+    for (const r of recs) {
+      const key = r.topicTitle || r.topic?.title;
+      if (key) set.add(key);
+    }
+    return Array.from(set).sort();
+  }, [recs]);
+
+  const visibleRecs = useMemo(() => {
+    if (!selectedTopic) return recs;
+    return recs.filter((r) => (r.topicTitle || r.topic?.title) === selectedTopic);
+  }, [recs, selectedTopic]);
 
   const handleOpen = async (rec) => {
     try {
@@ -48,31 +63,50 @@ export default function StudentRecommendationsPage() {
         <div>
           <h1>Personalized Learning Recommendations</h1>
           <p>
-            Automatically recommends relevant materials whenever your topic score falls below{' '}
-            <strong>50%</strong>. Recommendations resolve automatically once your topic score improves.
+            Automatically targets the exact weak topic or subtopic where your score is below{' '}
+            <strong>50%</strong>. Recommendations resolve automatically once you improve.
           </p>
         </div>
-        <label className="flex-row" style={{ fontSize: 13, cursor: 'pointer' }}>
-          <input
-            type="checkbox"
-            checked={includeResolved}
-            onChange={(e) => setIncludeResolved(e.target.checked)}
-          />
-          Show resolved recommendations
-        </label>
+        <div className="flex-row flex-wrap" style={{ gap: 12 }}>
+          <select
+            className="form-control"
+            style={{ width: 220 }}
+            value={selectedTopic}
+            onChange={(e) => setSelectedTopic(e.target.value)}
+            aria-label="Filter by topic"
+          >
+            <option value="">All Weak Topics</option>
+            {topicOptions.map((t) => (
+              <option key={t} value={t}>{t}</option>
+            ))}
+          </select>
+
+          <label className="flex-row" style={{ fontSize: 13, cursor: 'pointer' }}>
+            <input
+              type="checkbox"
+              checked={includeResolved}
+              onChange={(e) => setIncludeResolved(e.target.checked)}
+            />
+            Show resolved
+          </label>
+        </div>
       </div>
 
       <div className="card">
         {loading ? (
           <LoadingSpinner />
-        ) : recs.length === 0 ? (
+        ) : visibleRecs.length === 0 ? (
           <EmptyState
             icon={Lightbulb}
             title="All caught up!"
-            description="You have no active weak-topic recommendations right now. Keep up the great work!"
+            description={
+              selectedTopic
+                ? `No recommendations found for "${selectedTopic}".`
+                : 'You have no active weak-topic recommendations right now. Keep up the great work!'
+            }
           />
         ) : (
-          recs.map((rec) => (
+          visibleRecs.map((rec) => (
             <div
               key={rec._id}
               className="rec-card"
