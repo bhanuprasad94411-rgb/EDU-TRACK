@@ -141,8 +141,8 @@ export default function StudentAssessmentsPage() {
         </p>
         <ul style={{ fontSize: 13, color: '#475569', paddingLeft: 18 }}>
           <li>Passing marks: {confirmItem?.passingMarks} / {confirmItem?.totalMarks}</li>
-          <li>The exam automatically opens in <strong>full-screen mode</strong>.</li>
-          <li>Exiting full screen or switching tabs counts as a violation — <strong>3 violations will auto-submit your exam.</strong></li>
+          <li>The exam automatically opens in <strong>full-screen mode</strong> with <strong>live camera face monitoring</strong>.</li>
+          <li>Exiting full screen, switching tabs, leaving the camera frame, or turning your head away counts as a violation — <strong>3 violations will auto-submit and close your exam.</strong></li>
           <li>Each question has 4 options with one correct answer.</li>
           <li>Your assessment will automatically submit when the timer reaches 00:00.</li>
           <li>Duplicate submissions are strictly prevented.</li>

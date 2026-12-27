@@ -13,6 +13,7 @@ import {
 import api, { getErrorMessage } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { LoadingSpinner } from '../../components/UI';
+import CameraProctor from '../../components/CameraProctor';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 const MAX_VIOLATIONS = 3;
@@ -372,41 +373,48 @@ export default function AssessmentRunnerPage() {
           )}
         </div>
 
-        <div className="card">
-          <h4 style={{ margin: '0 0 6px' }}>Question Palette</h4>
-          <p style={{ margin: '0 0 14px', fontSize: 12, color: '#64748b' }}>
-            Answered: <strong>{answeredCount}</strong> · Unanswered:{' '}
-            <strong>{questions.length - answeredCount}</strong>
-          </p>
+        <div className="runner-sidebar">
+          <div className="card">
+            <h4 style={{ margin: '0 0 6px' }}>Question Palette</h4>
+            <p style={{ margin: '0 0 14px', fontSize: 12, color: '#64748b' }}>
+              Answered: <strong>{answeredCount}</strong> · Unanswered:{' '}
+              <strong>{questions.length - answeredCount}</strong>
+            </p>
 
-          <div className="q-palette">
-            {questions.map((item, idx) => {
-              const isCurrent = idx === currentIdx;
-              const isAns = answers[item._id] !== null && answers[item._id] !== undefined;
-              return (
-                <button
-                  key={item._id}
-                  className={`q-num-btn ${isCurrent ? 'current' : isAns ? 'answered' : ''}`}
-                  onClick={() => setCurrentIdx(idx)}
-                >
-                  {idx + 1}
-                </button>
-              );
-            })}
+            <div className="q-palette">
+              {questions.map((item, idx) => {
+                const isCurrent = idx === currentIdx;
+                const isAns = answers[item._id] !== null && answers[item._id] !== undefined;
+                return (
+                  <button
+                    key={item._id}
+                    className={`q-num-btn ${isCurrent ? 'current' : isAns ? 'answered' : ''}`}
+                    onClick={() => setCurrentIdx(idx)}
+                  >
+                    {idx + 1}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              className="btn btn-success"
+              style={{ width: '100%', marginTop: 20 }}
+              disabled={submitting}
+              onClick={() => {
+                if (window.confirm(`Submit assessment now? (${answeredCount}/${questions.length} answered)`)) {
+                  doSubmit(false);
+                }
+              }}
+            >
+              <Send size={16} /> {submitting ? 'Submitting...' : 'Finish & Submit'}
+            </button>
           </div>
 
-          <button
-            className="btn btn-success"
-            style={{ width: '100%', marginTop: 20 }}
-            disabled={submitting}
-            onClick={() => {
-              if (window.confirm(`Submit assessment now? (${answeredCount}/${questions.length} answered)`)) {
-                doSubmit(false);
-              }
-            }}
-          >
-            <Send size={16} /> {submitting ? 'Submitting...' : 'Finish & Submit'}
-          </button>
+          <CameraProctor
+            active={proctoringActive && !submitting}
+            onViolation={registerViolation}
+          />
         </div>
       </div>
 
