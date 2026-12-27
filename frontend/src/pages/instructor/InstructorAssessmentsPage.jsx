@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Plus, Eye, EyeOff, Send, Trash2, Users, ClipboardCheck } from 'lucide-react';
+import { Plus, Eye, EyeOff, Send, Trash2, Users, ClipboardCheck, Edit2 } from 'lucide-react';
 import api, { getErrorMessage } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { LoadingSpinner, EmptyState, Modal } from '../../components/UI';
@@ -12,6 +12,7 @@ export default function InstructorAssessmentsPage() {
   const [loading, setLoading] = useState(true);
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState({
     title: '',
     description: '',
@@ -62,16 +63,57 @@ export default function InstructorAssessmentsPage() {
     }));
   };
 
+  const openCreate = () => {
+    setEditingId(null);
+    setForm({
+      title: '',
+      description: '',
+      course: '',
+      durationMinutes: 15,
+      passingMarks: 2,
+      difficulty: 'Medium',
+      questions: [],
+    });
+    setModalOpen(true);
+  };
+
+  const openEdit = async (a) => {
+    try {
+      const res = await api.get(`/assessments/${a._id}`);
+      const full = res.data.data;
+      setEditingId(full._id);
+      setForm({
+        title: full.title || '',
+        description: full.description || '',
+        course: full.course?._id || full.course || '',
+        durationMinutes: full.durationMinutes || 15,
+        passingMarks: full.passingMarks ?? 2,
+        difficulty: full.difficulty || 'Medium',
+        questions: (full.questions || []).map((q) => (typeof q === 'string' ? q : q._id)),
+      });
+      setModalOpen(true);
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
+    const payload = {
+      ...form,
+      durationMinutes: Number(form.durationMinutes),
+      passingMarks: Number(form.passingMarks),
+    };
     try {
-      await api.post('/assessments', {
-        ...form,
-        durationMinutes: Number(form.durationMinutes),
-        passingMarks: Number(form.passingMarks),
-      });
-      toast.success('Assessment created as draft! Publish it when ready.');
+      if (editingId) {
+        await api.put(`/assessments/${editingId}`, payload);
+        toast.success('Assessment updated!');
+      } else {
+        await api.post('/assessments', payload);
+        toast.success('Assessment created as draft! Publish it when ready.');
+      }
       setModalOpen(false);
+      setEditingId(null);
       setForm({ title: '', description: '', course: '', durationMinutes: 15, passingMarks: 2, difficulty: 'Medium', questions: [] });
       loadAll();
     } catch (err) {
@@ -131,7 +173,7 @@ export default function InstructorAssessmentsPage() {
           <h1>Assessments Management</h1>
           <p>Assemble instructor-approved questions into timed exams, publish them, and control result visibility.</p>
         </div>
-        <button className="btn btn-primary" onClick={() => setModalOpen(true)}>
+        <button className="btn btn-primary" onClick={openCreate}>
           <Plus size={16} /> Create Assessment
         </button>
       </div>
@@ -192,12 +234,19 @@ export default function InstructorAssessmentsPage() {
                     <td>
                       <div className="flex-row" style={{ gap: 6 }}>
                         <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => openEdit(a)}
+                          title="Edit assessment & add approved questions"
+                        >
+                          <Edit2 size={13} /> Edit
+                        </button>
+                        <button
                           className={`btn btn-sm ${a.status === 'published' ? 'btn-secondary' : 'btn-primary'}`}
                           onClick={() => togglePublish(a)}
                         >
                           <Send size={13} /> {a.status === 'published' ? 'Unpublish' : 'Publish'}
                         </button>
-                        <button className="btn btn-ghost btn-icon" onClick={() => handleDelete(a)}>
+                        <button className="btn btn-ghost btn-icon" onClick={() => handleDelete(a)} title="Delete assessment">
                           <Trash2 size={15} color="#dc2626" />
                         </button>
                       </div>
@@ -212,13 +261,26 @@ export default function InstructorAssessmentsPage() {
 
       <Modal
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        title="Create Assessment"
+        onClose={() => {
+          setModalOpen(false);
+          setEditingId(null);
+        }}
+        title={editingId ? 'Edit Assessment' : 'Create Assessment'}
         large
         footer={
           <>
-            <button className="btn btn-secondary" onClick={() => setModalOpen(false)}>Cancel</button>
-            <button className="btn btn-primary" form="assess-form">Save Draft Assessment</button>
+            <button
+              className="btn btn-secondary"
+              onClick={() => {
+                setModalOpen(false);
+                setEditingId(null);
+              }}
+            >
+              Cancel
+            </button>
+            <button className="btn btn-primary" form="assess-form">
+              {editingId ? 'Save Changes' : 'Save Draft Assessment'}
+            </button>
           </>
         }
       >
