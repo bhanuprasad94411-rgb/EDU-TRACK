@@ -76,6 +76,14 @@ const assessmentSchema = new mongoose.Schema(
       default: false,
       index: true,
     },
+    availableFrom: {
+      type: Date,
+      default: null,
+    },
+    availableUntil: {
+      type: Date,
+      default: null,
+    },
     instructions: {
       type: String,
       trim: true,

@@ -144,7 +144,24 @@ exports.createAssessment = async (req, res, next) => {
       difficulty = 'Medium',
       questions = [],
       instructions,
+      availableFrom = null,
+      availableUntil = null,
     } = req.body;
+
+    const fromDate = availableFrom ? new Date(availableFrom) : null;
+    const untilDate = availableUntil ? new Date(availableUntil) : null;
+    if (fromDate && Number.isNaN(fromDate.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid opening date/time.' });
+    }
+    if (untilDate && Number.isNaN(untilDate.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid closing date/time.' });
+    }
+    if (fromDate && untilDate && untilDate <= fromDate) {
+      return res.status(400).json({
+        success: false,
+        message: 'Closing time must be later than opening time.',
+      });
+    }
 
     await ensureCourseAccess(course, req.user);
 
@@ -169,6 +186,8 @@ exports.createAssessment = async (req, res, next) => {
       questions: validQuestions.map((q) => q._id),
       status: 'draft',
       resultsReleased: false,
+      availableFrom: fromDate,
+      availableUntil: untilDate,
       ...(instructions ? { instructions } : {}),
       createdBy: req.user._id,
     });
@@ -197,6 +216,23 @@ exports.updateAssessment = async (req, res, next) => {
     const allowed = ['title', 'description', 'topic', 'subtopic', 'durationMinutes', 'passingMarks', 'difficulty', 'instructions', 'resultsReleased'];
     for (const key of allowed) {
       if (req.body[key] !== undefined) assessment[key] = req.body[key];
+    }
+
+    if (req.body.availableFrom !== undefined) {
+      assessment.availableFrom = req.body.availableFrom ? new Date(req.body.availableFrom) : null;
+    }
+    if (req.body.availableUntil !== undefined) {
+      assessment.availableUntil = req.body.availableUntil ? new Date(req.body.availableUntil) : null;
+    }
+    if (
+      assessment.availableFrom &&
+      assessment.availableUntil &&
+      new Date(assessment.availableUntil) <= new Date(assessment.availableFrom)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Closing time must be later than opening time.',
+      });
     }
 
     if (Array.isArray(req.body.questions)) {
@@ -341,13 +377,30 @@ exports.startAttempt = async (req, res, next) => {
     }
 
     if (!attempt) {
-      const startedAt = new Date();
-      const expiresAt = new Date(startedAt.getTime() + assessment.durationMinutes * 60 * 1000);
+      const nowMs = Date.now();
+      if (assessment.availableFrom && nowMs < new Date(assessment.availableFrom).getTime()) {
+        return res.status(403).json({
+          success: false,
+          message: `This exam is not open yet. It opens on ${new Date(assessment.availableFrom).toLocaleString()}.`,
+        });
+      }
+      if (assessment.availableUntil && nowMs >= new Date(assessment.availableUntil).getTime()) {
+        return res.status(403).json({
+          success: false,
+          message: `This exam window closed on ${new Date(assessment.availableUntil).toLocaleString()}.`,
+        });
+      }
+
+      const startedAt = new Date(nowMs);
+      let expiresMs = startedAt.getTime() + assessment.durationMinutes * 60 * 1000;
+      if (assessment.availableUntil) {
+        expiresMs = Math.min(expiresMs, new Date(assessment.availableUntil).getTime());
+      }
       attempt = await AssessmentAttempt.create({
         assessment: assessment._id,
         student: req.user._id,
         startedAt,
-        expiresAt,
+        expiresAt: new Date(expiresMs),
         status: 'in_progress',
         answers: [],
       });

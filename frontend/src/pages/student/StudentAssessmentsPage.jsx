@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ClipboardCheck, Clock, CheckCircle2, PlayCircle } from 'lucide-react';
+import { ClipboardCheck, Clock, CheckCircle2, PlayCircle, Lock } from 'lucide-react';
 import api, { getErrorMessage } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { LoadingSpinner, EmptyState, Modal } from '../../components/UI';
@@ -13,6 +13,34 @@ export default function StudentAssessmentsPage() {
   const [loading, setLoading] = useState(true);
   const [confirmItem, setConfirmItem] = useState(null);
   const [faceStatus, setFaceStatus] = useState('initializing');
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30000);
+    return () => clearInterval(id);
+  }, []);
+
+  const getWindowState = (a) => {
+    const fromMs = a.availableFrom ? new Date(a.availableFrom).getTime() : null;
+    const untilMs = a.availableUntil ? new Date(a.availableUntil).getTime() : null;
+    if (fromMs && nowMs < fromMs) return { state: 'upcoming', fromMs, untilMs };
+    if (untilMs && nowMs >= untilMs) return { state: 'closed', fromMs, untilMs };
+    if (untilMs) {
+      const minsLeft = Math.max(0, Math.floor((untilMs - nowMs) / 60000));
+      if (minsLeft < (a.durationMinutes || 15)) {
+        return { state: 'closing_soon', minsLeft, fromMs, untilMs };
+      }
+    }
+    return { state: 'open', fromMs, untilMs };
+  };
+
+  const fmtDateTime = (ms) =>
+    new Date(ms).toLocaleString([], {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
 
   useEffect(() => {
     api
@@ -58,9 +86,11 @@ export default function StudentAssessmentsPage() {
           {assessments.map((a) => {
             const done = Boolean(a.myResult);
             const inProgress = a.myAttempt?.status === 'in_progress' && !done;
+            const win = getWindowState(a);
+            const hasWindow = Boolean(win.fromMs || win.untilMs);
             return (
               <div key={a._id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div className="flex-row" style={{ justifyContent: 'space-between' }}>
+                <div className="flex-row flex-wrap" style={{ justifyContent: 'space-between', gap: 6 }}>
                   <span className="badge badge-primary">{a.course?.code}</span>
                   {done ? (
                     a.myResult.resultsReleased ? (
@@ -74,8 +104,14 @@ export default function StudentAssessmentsPage() {
                     )
                   ) : inProgress ? (
                     <span className="badge badge-warning">In Progress</span>
+                  ) : win.state === 'upcoming' ? (
+                    <span className="badge badge-warning">Upcoming</span>
+                  ) : win.state === 'closed' ? (
+                    <span className="badge badge-danger">Window Closed</span>
+                  ) : win.state === 'closing_soon' ? (
+                    <span className="badge badge-warning">Closing Soon</span>
                   ) : (
-                    <span className="badge badge-info">{a.difficulty}</span>
+                    <span className="badge badge-success">Open Now</span>
                   )}
                 </div>
 
@@ -85,6 +121,37 @@ export default function StudentAssessmentsPage() {
                     {a.description || a.course?.title}
                   </p>
                 </div>
+
+                {hasWindow && !done && (
+                  <div
+                    style={{
+                      fontSize: 12,
+                      color: '#475569',
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: 10,
+                      padding: '8px 10px',
+                      display: 'grid',
+                      gap: 3,
+                    }}
+                  >
+                    {win.fromMs && (
+                      <div>
+                        Opens: <strong>{fmtDateTime(win.fromMs)}</strong>
+                      </div>
+                    )}
+                    {win.untilMs && (
+                      <div>
+                        Closes: <strong>{fmtDateTime(win.untilMs)}</strong>
+                      </div>
+                    )}
+                    {win.state === 'closing_soon' && (
+                      <div style={{ color: '#b45309', fontWeight: 600 }}>
+                        Only {win.minsLeft} min left before closing — timer will cap at close time.
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="flex-row flex-wrap" style={{ fontSize: 12, color: '#475569', gap: 12, marginTop: 'auto' }}>
                   <span><Clock size={13} /> {a.durationMinutes} min</span>
@@ -96,12 +163,30 @@ export default function StudentAssessmentsPage() {
                   <Link to={`/student/results/${a.myResult._id}`} className="btn btn-secondary btn-sm">
                     {a.myResult.resultsReleased ? 'View Result & Answer Key' : 'Submission Status'}
                   </Link>
+                ) : inProgress ? (
+                  <button
+                    className="btn btn-sm btn-purple"
+                    onClick={() => launchExamInFullscreen(a._id)}
+                  >
+                    <PlayCircle size={15} /> Resume Assessment
+                  </button>
+                ) : win.state === 'upcoming' ? (
+                  <button className="btn btn-sm btn-secondary" disabled>
+                    <Lock size={14} /> Opens {fmtDateTime(win.fromMs)}
+                  </button>
+                ) : win.state === 'closed' ? (
+                  <button className="btn btn-sm btn-secondary" disabled>
+                    <Lock size={14} /> Window Closed
+                  </button>
                 ) : (
                   <button
-                    className={`btn btn-sm ${inProgress ? 'btn-purple' : 'btn-primary'}`}
-                    onClick={() => (inProgress ? launchExamInFullscreen(a._id) : setConfirmItem(a))}
+                    className="btn btn-sm btn-primary"
+                    onClick={() => setConfirmItem(a)}
                   >
-                    <PlayCircle size={15} /> {inProgress ? 'Resume Assessment' : 'Start Assessment'}
+                    <PlayCircle size={15} />{' '}
+                    {win.state === 'closing_soon'
+                      ? `Start (${win.minsLeft} min left)`
+                      : 'Start Assessment'}
                   </button>
                 )}
               </div>

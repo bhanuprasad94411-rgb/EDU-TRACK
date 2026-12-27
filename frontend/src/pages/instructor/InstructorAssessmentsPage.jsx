@@ -4,6 +4,16 @@ import api, { getErrorMessage } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { LoadingSpinner, EmptyState, Modal } from '../../components/UI';
 
+const toLocalInputValue = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+const toIsoOrNull = (val) => (val ? new Date(val).toISOString() : null);
+
 export default function InstructorAssessmentsPage() {
   const toast = useToast();
   const [courses, setCourses] = useState([]);
@@ -20,6 +30,8 @@ export default function InstructorAssessmentsPage() {
     durationMinutes: 15,
     passingMarks: 2,
     difficulty: 'Medium',
+    availableFrom: '',
+    availableUntil: '',
     questions: [],
   });
 
@@ -72,6 +84,8 @@ export default function InstructorAssessmentsPage() {
       durationMinutes: 15,
       passingMarks: 2,
       difficulty: 'Medium',
+      availableFrom: '',
+      availableUntil: '',
       questions: [],
     });
     setModalOpen(true);
@@ -89,6 +103,8 @@ export default function InstructorAssessmentsPage() {
         durationMinutes: full.durationMinutes || 15,
         passingMarks: full.passingMarks ?? 2,
         difficulty: full.difficulty || 'Medium',
+        availableFrom: toLocalInputValue(full.availableFrom),
+        availableUntil: toLocalInputValue(full.availableUntil),
         questions: (full.questions || []).map((q) => (typeof q === 'string' ? q : q._id)),
       });
       setModalOpen(true);
@@ -99,10 +115,16 @@ export default function InstructorAssessmentsPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (form.availableFrom && form.availableUntil && new Date(form.availableUntil) <= new Date(form.availableFrom)) {
+      toast.error('Closing time must be later than opening time.');
+      return;
+    }
     const payload = {
       ...form,
       durationMinutes: Number(form.durationMinutes),
       passingMarks: Number(form.passingMarks),
+      availableFrom: toIsoOrNull(form.availableFrom),
+      availableUntil: toIsoOrNull(form.availableUntil),
     };
     try {
       if (editingId) {
@@ -114,7 +136,17 @@ export default function InstructorAssessmentsPage() {
       }
       setModalOpen(false);
       setEditingId(null);
-      setForm({ title: '', description: '', course: '', durationMinutes: 15, passingMarks: 2, difficulty: 'Medium', questions: [] });
+      setForm({
+        title: '',
+        description: '',
+        course: '',
+        durationMinutes: 15,
+        passingMarks: 2,
+        difficulty: 'Medium',
+        availableFrom: '',
+        availableUntil: '',
+        questions: [],
+      });
       loadAll();
     } catch (err) {
       toast.error(getErrorMessage(err));
@@ -212,7 +244,14 @@ export default function InstructorAssessmentsPage() {
                     </td>
                     <td><span className="badge badge-neutral">{a.course?.code}</span></td>
                     <td style={{ fontSize: 13 }}>
-                      {a.durationMinutes} min · {a.difficulty}
+                      <div>{a.durationMinutes} min · {a.difficulty}</div>
+                      {(a.availableFrom || a.availableUntil) && (
+                        <div style={{ fontSize: 11, color: '#64748b', marginTop: 2 }}>
+                          {a.availableFrom ? `From: ${new Date(a.availableFrom).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : 'Open now'}
+                          {' · '}
+                          {a.availableUntil ? `Until: ${new Date(a.availableUntil).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : 'No close'}
+                        </div>
+                      )}
                     </td>
                     <td>
                       <span className={`badge ${a.status === 'published' ? 'badge-success' : 'badge-warning'}`}>
@@ -353,6 +392,27 @@ export default function InstructorAssessmentsPage() {
                 <option>Hard</option>
                 <option>Mixed</option>
               </select>
+            </div>
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label">Opening Date &amp; Time (optional)</label>
+              <input
+                type="datetime-local"
+                className="form-control"
+                value={form.availableFrom}
+                onChange={(e) => setForm({ ...form, availableFrom: e.target.value })}
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Closing Date &amp; Time (optional)</label>
+              <input
+                type="datetime-local"
+                className="form-control"
+                value={form.availableUntil}
+                onChange={(e) => setForm({ ...form, availableUntil: e.target.value })}
+              />
             </div>
           </div>
 
