@@ -152,6 +152,23 @@ export default function AIQuestionGeneratorPage() {
     }
   };
 
+  const handleDeleteAll = async () => {
+    if (questions.length === 0) return;
+    const filterLabel = statusFilter ? `${statusFilter} ` : '';
+    if (!window.confirm(`Permanently delete all ${questions.length} ${filterLabel}question(s) shown below?`)) {
+      return;
+    }
+    try {
+      const res = await api.post('/questions/bulk-delete', {
+        ids: questions.map((q) => q._id),
+      });
+      toast.success(res.data.message);
+      loadQuestions();
+    } catch (err) {
+      toast.error(getErrorMessage(err));
+    }
+  };
+
   const openEdit = (q) => {
     setEditing(q);
     setEditForm({
@@ -340,7 +357,7 @@ export default function AIQuestionGeneratorPage() {
             </select>
             <select
               className="form-control"
-              style={{ width: 150 }}
+              style={{ width: 170 }}
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
@@ -349,6 +366,15 @@ export default function AIQuestionGeneratorPage() {
               <option value="approved">Approved</option>
               <option value="rejected">Rejected</option>
             </select>
+            {questions.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-danger-ghost btn-sm"
+                onClick={handleDeleteAll}
+              >
+                <Trash2 size={14} /> Delete All ({questions.length})
+              </button>
+            )}
           </div>
         </div>
 
@@ -398,8 +424,8 @@ export default function AIQuestionGeneratorPage() {
                   <button className="btn btn-secondary btn-sm" onClick={() => openEdit(q)} title="Edit">
                     <Edit2 size={14} />
                   </button>
-                  <button className="btn btn-ghost btn-icon" onClick={() => handleDelete(q)} title="Delete">
-                    <Trash2 size={15} color="#dc2626" />
+                  <button className="btn btn-danger-ghost btn-sm" onClick={() => handleDelete(q)} title="Delete question">
+                    <Trash2 size={14} /> Delete
                   </button>
                 </div>
               </div>

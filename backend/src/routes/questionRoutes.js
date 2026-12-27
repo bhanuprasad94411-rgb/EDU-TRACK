@@ -31,6 +31,7 @@ router.post(
   validateRequest,
   ctrl.generateAIQuestions
 );
+router.post('/bulk-delete', ctrl.bulkDeleteQuestions);
 router.post('/:id/regenerate', ctrl.regenerateSingleQuestion);
 router.put('/:id', ctrl.updateQuestion);
 router.patch('/:id/approve', ctrl.approveQuestion);

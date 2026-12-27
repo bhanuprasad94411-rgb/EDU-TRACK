@@ -144,6 +144,43 @@ exports.deleteQuestion = async (req, res, next) => {
   }
 };
 
+exports.bulkDeleteQuestions = async (req, res, next) => {
+  try {
+    const { ids = [] } = req.body;
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ success: false, message: 'No question IDs provided.' });
+    }
+
+    const questions = await Question.find({ _id: { $in: ids } });
+    if (questions.length === 0) {
+      return res.status(404).json({ success: false, message: 'No matching questions found.' });
+    }
+
+    // Verify access to every course represented in the batch
+    const uniqueCourseIds = [...new Set(questions.map((q) => String(q.course)))];
+    for (const cid of uniqueCourseIds) {
+      await ensureCourseAccess(cid, req.user);
+    }
+
+    const result = await Question.deleteMany({ _id: { $in: questions.map((q) => q._id) } });
+    await logActivity({
+      user: req.user._id,
+      role: req.user.role,
+      action: 'questions_bulk_deleted',
+      entityType: 'Question',
+      description: `Deleted ${result.deletedCount} question(s) from question bank`,
+    });
+
+    res.json({
+      success: true,
+      message: `Deleted ${result.deletedCount} question(s).`,
+      deletedCount: result.deletedCount,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 /**
  * Generate AI MCQs and save them strictly as DRAFT (never auto-published).
  */
