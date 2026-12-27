@@ -1,11 +1,21 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Clock, ChevronLeft, ChevronRight, Send, AlertTriangle } from 'lucide-react';
+import {
+  Clock,
+  ChevronLeft,
+  ChevronRight,
+  Send,
+  AlertTriangle,
+  Maximize2,
+  ShieldCheck,
+  ShieldAlert,
+} from 'lucide-react';
 import api, { getErrorMessage } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { LoadingSpinner } from '../../components/UI';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
+const MAX_VIOLATIONS = 3;
 
 const formatTime = (sec) => {
   const s = Math.max(0, Math.floor(sec));
@@ -26,17 +36,47 @@ export default function AssessmentRunnerPage() {
   const [remaining, setRemaining] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Full-screen & violation proctoring state
+  const [isFullscreen, setIsFullscreen] = useState(Boolean(document.fullscreenElement));
+  const [proctoringActive, setProctoringActive] = useState(false);
+  const [violations, setViolations] = useState(0);
+  const [warningModal, setWarningModal] = useState(null); // { count, reason }
+
   const submittedRef = useRef(false);
   const expiresMsRef = useRef(null);
   const clockSkewRef = useRef(0);
+  const answersRef = useRef({});
+  const lastViolationAtRef = useRef(0);
+  const violationsRef = useRef(0);
+  const proctoringRef = useRef(false);
+
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+
+  useEffect(() => {
+    violationsRef.current = violations;
+  }, [violations]);
+
+  useEffect(() => {
+    proctoringRef.current = proctoringActive;
+  }, [proctoringActive]);
+
+  const exitFullscreenSafe = () => {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
 
   const doSubmit = useCallback(
-    async (isAuto = false) => {
+    async (isAuto = false, reasonMessage = null) => {
       if (submittedRef.current) return;
       submittedRef.current = true;
+      setWarningModal(null);
       setSubmitting(true);
+      exitFullscreenSafe();
       try {
-        const payload = Object.entries(answers).map(([questionId, selectedOptionIndex]) => ({
+        const payload = Object.entries(answersRef.current).map(([questionId, selectedOptionIndex]) => ({
           questionId,
           selectedOptionIndex,
         }));
@@ -44,7 +84,11 @@ export default function AssessmentRunnerPage() {
           answers: payload,
           autoSubmitted: isAuto,
         });
-        toast.success(res.data.message);
+        if (reasonMessage) {
+          toast.error(reasonMessage);
+        } else {
+          toast.success(res.data.message);
+        }
         navigate(`/student/results/${res.data.resultId}`, { replace: true });
       } catch (err) {
         if (err.response?.data?.resultId) {
@@ -56,8 +100,88 @@ export default function AssessmentRunnerPage() {
         setSubmitting(false);
       }
     },
-    [id, answers, navigate, toast]
+    [id, navigate, toast]
   );
+
+  const registerViolation = useCallback(
+    (reason) => {
+      if (submittedRef.current || !proctoringRef.current) return;
+      const now = Date.now();
+      // Debounce simultaneous events (e.g. exiting fullscreen also triggering visibility/blur)
+      if (now - lastViolationAtRef.current < 1500) return;
+      lastViolationAtRef.current = now;
+
+      const nextCount = violationsRef.current + 1;
+      violationsRef.current = nextCount;
+      setViolations(nextCount);
+
+      if (nextCount >= MAX_VIOLATIONS) {
+        doSubmit(
+          true,
+          `Exam auto-submitted after ${MAX_VIOLATIONS} violations (${reason}).`
+        );
+      } else {
+        setWarningModal({ count: nextCount, reason });
+        toast.warning(
+          `Warning ${nextCount}/${MAX_VIOLATIONS}: ${reason}. Auto-submit on violation ${MAX_VIOLATIONS}.`
+        );
+      }
+    },
+    [doSubmit, toast]
+  );
+
+  const enterFullscreen = async () => {
+    try {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        await el.requestFullscreen();
+      }
+      setIsFullscreen(true);
+      setProctoringActive(true);
+      setWarningModal(null);
+      toast.success('Full-screen exam mode enabled. Exiting or switching tabs counts as a violation.');
+    } catch (_err) {
+      // Some browsers/mobile devices restrict fullscreen; still allow opting into tab-switch proctoring
+      setProctoringActive(true);
+      setWarningModal(null);
+      toast.warning('Full-screen is not supported by this browser. Tab-switch monitoring is active.');
+    }
+  };
+
+  // Monitor fullscreen exits, tab switching, and window blur once proctoring is enabled
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      const active = Boolean(document.fullscreenElement);
+      setIsFullscreen(active);
+      if (!active && proctoringRef.current && !submittedRef.current) {
+        registerViolation('Exited full-screen mode');
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden && proctoringRef.current && !submittedRef.current) {
+        registerViolation('Switched tab or minimized browser');
+      }
+    };
+
+    const onBlur = () => {
+      if (proctoringRef.current && !submittedRef.current) {
+        registerViolation('Left the exam window');
+      }
+    };
+
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('blur', onBlur);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [registerViolation]);
+
+  // Clean up fullscreen when leaving the runner page
+  useEffect(() => () => exitFullscreenSafe(), []);
 
   useEffect(() => {
     const startOrResume = async () => {
@@ -71,7 +195,6 @@ export default function AssessmentRunnerPage() {
         const data = res.data.data;
         setSession(data);
 
-        // Compute server clock offset so timer stays accurate across refreshes
         const serverNowMs = new Date(data.serverNow).getTime();
         clockSkewRef.current = serverNowMs - Date.now();
         expiresMsRef.current = new Date(data.expiresAt).getTime();
@@ -140,21 +263,58 @@ export default function AssessmentRunnerPage() {
       <div className="card" style={{ marginBottom: 18 }}>
         <div className="flex-row flex-wrap" style={{ justifyContent: 'space-between', gap: 12 }}>
           <div>
-            <div className="flex-row" style={{ gap: 8 }}>
+            <div className="flex-row flex-wrap" style={{ gap: 8 }}>
               <span className="badge badge-primary">{session.assessment.course?.code}</span>
               <span style={{ fontSize: 13, color: '#64748b' }}>
                 Question {currentIdx + 1} of {questions.length}
               </span>
+              {proctoringActive && (
+                <span className={`badge ${violations === 0 ? 'badge-success' : 'badge-danger'}`}>
+                  {violations === 0 ? <ShieldCheck size={13} /> : <ShieldAlert size={13} />}
+                  Violations: {violations}/{MAX_VIOLATIONS}
+                </span>
+              )}
             </div>
             <h2 style={{ margin: '6px 0 0', fontSize: 20 }}>{session.assessment.title}</h2>
           </div>
 
-          <div className={`timer-pill ${isUrgent ? 'urgent' : ''}`}>
-            <Clock size={18} />
-            <span>{remaining !== null ? formatTime(remaining) : '--:--'}</span>
+          <div className="flex-row flex-wrap" style={{ gap: 10 }}>
+            {!isFullscreen ? (
+              <button
+                type="button"
+                className="btn btn-purple btn-sm"
+                onClick={enterFullscreen}
+              >
+                <Maximize2 size={15} /> Enable Full Screen
+              </button>
+            ) : (
+              <span className="badge badge-success" style={{ padding: '7px 12px' }}>
+                <ShieldCheck size={14} /> Full Screen Active
+              </span>
+            )}
+
+            <div className={`timer-pill ${isUrgent ? 'urgent' : ''}`}>
+              <Clock size={18} />
+              <span>{remaining !== null ? formatTime(remaining) : '--:--'}</span>
+            </div>
           </div>
         </div>
       </div>
+
+      {!proctoringActive && (
+        <div className="alert-banner alert-info" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <div className="flex-row">
+            <Maximize2 size={18} style={{ flexShrink: 0 }} />
+            <span>
+              Enable <strong>Full-Screen Exam Mode</strong> for a distraction-free test. Once enabled,
+              exiting full screen or switching tabs is recorded — <strong>3 violations will auto-submit your exam.</strong>
+            </span>
+          </div>
+          <button type="button" className="btn btn-primary btn-sm" onClick={enterFullscreen}>
+            Enter Full Screen
+          </button>
+        </div>
+      )}
 
       {isUrgent && (
         <div className="alert-banner alert-danger">
@@ -266,6 +426,42 @@ export default function AssessmentRunnerPage() {
           </button>
         </div>
       </div>
+
+      {/* Violation Warning Overlay */}
+      {warningModal && (
+        <div className="modal-backdrop" style={{ zIndex: 300 }}>
+          <div className="modal-panel" style={{ maxWidth: 460 }}>
+            <div className="modal-header" style={{ background: '#fef2f2', borderBottomColor: '#fecaca' }}>
+              <h3 className="flex-row" style={{ color: '#b91c1c', gap: 8 }}>
+                <ShieldAlert size={20} /> Violation Warning ({warningModal.count}/{MAX_VIOLATIONS})
+              </h3>
+            </div>
+            <div className="modal-body">
+              <p style={{ margin: '0 0 12px', fontSize: 15, fontWeight: 600, color: '#0f172a' }}>
+                Detected: {warningModal.reason}
+              </p>
+              <p style={{ margin: 0, fontSize: 14, color: '#475569', lineHeight: 1.6 }}>
+                You have{' '}
+                <strong style={{ color: '#dc2626' }}>
+                  {MAX_VIOLATIONS - warningModal.count}{' '}
+                  {MAX_VIOLATIONS - warningModal.count === 1 ? 'chance' : 'chances'} remaining
+                </strong>
+                . On violation <strong>{MAX_VIOLATIONS}</strong>, your assessment will be{' '}
+                <strong>automatically submitted</strong> with your saved answers.
+              </p>
+            </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={enterFullscreen}
+              >
+                <Maximize2 size={15} /> Return to Full Screen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
