@@ -20,6 +20,18 @@ export default function StudentAssessmentsPage() {
       .finally(() => setLoading(false));
   }, [toast]);
 
+  const launchExamInFullscreen = async (assessmentId) => {
+    try {
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        await el.requestFullscreen();
+      }
+    } catch (_err) {
+      // Proceed even if browser blocks programmatic fullscreen
+    }
+    navigate(`/student/assessments/${assessmentId}/take`);
+  };
+
   if (loading) return <LoadingSpinner />;
 
   return (
@@ -79,7 +91,7 @@ export default function StudentAssessmentsPage() {
                 ) : (
                   <button
                     className={`btn btn-sm ${inProgress ? 'btn-purple' : 'btn-primary'}`}
-                    onClick={() => (inProgress ? navigate(`/student/assessments/${a._id}/take`) : setConfirmItem(a))}
+                    onClick={() => (inProgress ? launchExamInFullscreen(a._id) : setConfirmItem(a))}
                   >
                     <PlayCircle size={15} /> {inProgress ? 'Resume Assessment' : 'Start Assessment'}
                   </button>
@@ -102,7 +114,7 @@ export default function StudentAssessmentsPage() {
               onClick={() => {
                 const id = confirmItem._id;
                 setConfirmItem(null);
-                navigate(`/student/assessments/${id}/take`);
+                launchExamInFullscreen(id);
               }}
             >
               Begin Timed Assessment
@@ -123,6 +135,8 @@ export default function StudentAssessmentsPage() {
         </p>
         <ul style={{ fontSize: 13, color: '#475569', paddingLeft: 18 }}>
           <li>Passing marks: {confirmItem?.passingMarks} / {confirmItem?.totalMarks}</li>
+          <li>The exam automatically opens in <strong>full-screen mode</strong>.</li>
+          <li>Exiting full screen or switching tabs counts as a violation — <strong>3 violations will auto-submit your exam.</strong></li>
           <li>Each question has 4 options with one correct answer.</li>
           <li>Your assessment will automatically submit when the timer reaches 00:00.</li>
           <li>Duplicate submissions are strictly prevented.</li>

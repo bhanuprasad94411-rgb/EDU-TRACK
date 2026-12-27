@@ -205,6 +205,12 @@ export default function AssessmentRunnerPage() {
           initial[String(a.question)] = a.selectedOptionIndex;
         }
         setAnswers(initial);
+
+        // Automatically enable mandatory proctoring & attempt fullscreen as exam loads
+        setProctoringActive(true);
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
       } catch (err) {
         if (err.response?.data?.resultId) {
           toast.info(err.response.data.message);
@@ -279,15 +285,7 @@ export default function AssessmentRunnerPage() {
           </div>
 
           <div className="flex-row flex-wrap" style={{ gap: 10 }}>
-            {!isFullscreen ? (
-              <button
-                type="button"
-                className="btn btn-purple btn-sm"
-                onClick={enterFullscreen}
-              >
-                <Maximize2 size={15} /> Enable Full Screen
-              </button>
-            ) : (
+            {isFullscreen && (
               <span className="badge badge-success" style={{ padding: '7px 12px' }}>
                 <ShieldCheck size={14} /> Full Screen Active
               </span>
@@ -300,21 +298,6 @@ export default function AssessmentRunnerPage() {
           </div>
         </div>
       </div>
-
-      {!proctoringActive && (
-        <div className="alert-banner alert-info" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-          <div className="flex-row">
-            <Maximize2 size={18} style={{ flexShrink: 0 }} />
-            <span>
-              Enable <strong>Full-Screen Exam Mode</strong> for a distraction-free test. Once enabled,
-              exiting full screen or switching tabs is recorded — <strong>3 violations will auto-submit your exam.</strong>
-            </span>
-          </div>
-          <button type="button" className="btn btn-primary btn-sm" onClick={enterFullscreen}>
-            Enter Full Screen
-          </button>
-        </div>
-      )}
 
       {isUrgent && (
         <div className="alert-banner alert-danger">
