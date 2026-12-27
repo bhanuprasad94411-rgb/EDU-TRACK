@@ -48,6 +48,20 @@ export default function App() {
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/" element={<RootRedirect />} />
 
+            {/* Distraction-free full-screen exam route (no sidebar or topbar) */}
+            <Route
+              path="/student/assessments/:id/take"
+              element={
+                <ProtectedRoute roles={['student']}>
+                  <div style={{ minHeight: '100vh', background: '#f8fafc', padding: '24px 20px' }}>
+                    <div style={{ maxWidth: 1180, margin: '0 auto' }}>
+                      <AssessmentRunnerPage />
+                    </div>
+                  </div>
+                </ProtectedRoute>
+              }
+            />
+
             {/* Shared authenticated layout */}
             <Route
               element={
@@ -122,10 +136,6 @@ export default function App() {
               <Route
                 path="/student/assessments"
                 element={<ProtectedRoute roles={['student']}><StudentAssessmentsPage /></ProtectedRoute>}
-              />
-              <Route
-                path="/student/assessments/:id/take"
-                element={<ProtectedRoute roles={['student']}><AssessmentRunnerPage /></ProtectedRoute>}
               />
               <Route
                 path="/student/results"
