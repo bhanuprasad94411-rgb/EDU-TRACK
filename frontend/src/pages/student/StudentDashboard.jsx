@@ -219,15 +219,25 @@ export default function StudentDashboard() {
                   <tr key={r._id}>
                     <td style={{ fontWeight: 600 }}>{r.assessment?.title}</td>
                     <td><span className="badge badge-neutral">{r.course?.code}</span></td>
-                    <td><strong>{r.percentage}%</strong> ({r.obtainedMarks}/{r.totalMarks})</td>
                     <td>
-                      <span className={`badge ${r.passed ? 'badge-success' : 'badge-danger'}`}>
-                        {r.passed ? 'Pass' : 'Fail'}
-                      </span>
+                      {r.resultsReleased ? (
+                        <><strong>{r.percentage}%</strong> ({r.obtainedMarks}/{r.totalMarks})</>
+                      ) : (
+                        <span style={{ color: '#64748b' }}>Awaiting Release</span>
+                      )}
+                    </td>
+                    <td>
+                      {r.resultsReleased ? (
+                        <span className={`badge ${r.passed ? 'badge-success' : 'badge-danger'}`}>
+                          {r.passed ? 'Pass' : 'Fail'}
+                        </span>
+                      ) : (
+                        <span className="badge badge-warning">Pending</span>
+                      )}
                     </td>
                     <td>
                       <Link to={`/student/results/${r._id}`} className="btn btn-secondary btn-sm">
-                        View Report
+                        {r.resultsReleased ? 'View Report' : 'View Status'}
                       </Link>
                     </td>
                   </tr>

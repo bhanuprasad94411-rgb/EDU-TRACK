@@ -58,11 +58,19 @@ exports.listAssessments = async (req, res, next) => {
       const attemptMap = new Map(attempts.map((a) => [String(a.assessment), a]));
       const resultMap = new Map(results.map((r) => [String(r.assessment), r]));
 
-      const data = assessments.map((a) => ({
-        ...a,
-        myAttempt: attemptMap.get(String(a._id)) || null,
-        myResult: resultMap.get(String(a._id)) || null,
-      }));
+      const data = assessments.map((a) => {
+        const rawResult = resultMap.get(String(a._id)) || null;
+        const safeResult = rawResult
+          ? a.resultsReleased
+            ? { ...rawResult, resultsReleased: true }
+            : { _id: rawResult._id, assessment: rawResult.assessment, gradedAt: rawResult.gradedAt, resultsReleased: false }
+          : null;
+        return {
+          ...a,
+          myAttempt: attemptMap.get(String(a._id)) || null,
+          myResult: safeResult,
+        };
+      });
       return res.json({ success: true, data });
     }
 
@@ -462,19 +470,32 @@ exports.submitAttempt = async (req, res, next) => {
       autoSubmitted: isExpired || Boolean(req.body.autoSubmitted),
     });
 
+    const assessmentDoc = await Assessment.findById(attempt.assessment).select('resultsReleased').lean();
+    const isReleased = Boolean(assessmentDoc?.resultsReleased);
+
     res.status(201).json({
       success: true,
-      message: isExpired
-        ? 'Time expired — your assessment was automatically graded.'
-        : 'Assessment submitted and graded successfully!',
+      message: isReleased
+        ? isExpired
+          ? 'Time expired — your assessment was automatically graded.'
+          : 'Assessment submitted and graded successfully!'
+        : isExpired
+        ? 'Time expired — your assessment was automatically submitted. Results will be shown once released by the instructor.'
+        : 'Assessment submitted successfully! Results and answer key will be shown once released by the instructor.',
       resultId: result._id,
-      data: {
-        _id: result._id,
-        percentage: result.percentage,
-        passed: result.passed,
-        obtainedMarks: result.obtainedMarks,
-        totalMarks: result.totalMarks,
-      },
+      data: isReleased
+        ? {
+            _id: result._id,
+            resultsReleased: true,
+            percentage: result.percentage,
+            passed: result.passed,
+            obtainedMarks: result.obtainedMarks,
+            totalMarks: result.totalMarks,
+          }
+        : {
+            _id: result._id,
+            resultsReleased: false,
+          },
     });
   } catch (err) {
     next(err);
@@ -498,38 +519,55 @@ exports.getResult = async (req, res, next) => {
       await ensureCourseAccess(result.course._id, req.user);
     }
 
-    const canRevealAnswers = req.user.role !== 'student' || Boolean(result.assessment?.resultsReleased);
+    const resultsReleased = Boolean(result.assessment?.resultsReleased);
+    const canRevealAnswers = req.user.role !== 'student' || resultsReleased;
 
-    let questionReview = null;
-    if (canRevealAnswers) {
-      const qIds = result.answersDetail.map((d) => d.question);
-      const questions = await Question.find({ _id: { $in: qIds } })
-        .populate('topic', 'title')
-        .lean();
-      const qMap = new Map(questions.map((q) => [String(q._id), q]));
-
-      questionReview = result.answersDetail.map((detail) => {
-        const q = qMap.get(String(detail.question));
-        return {
-          questionId: detail.question,
-          questionText: q?.questionText || 'Question removed',
-          options: q?.options || [],
-          correctAnswerIndex: q?.correctAnswerIndex,
-          explanation: q?.explanation || '',
-          topicTitle: q?.topic?.title || 'General',
-          selectedOptionIndex: detail.selectedOptionIndex,
-          isCorrect: detail.isCorrect,
-          marksAwarded: detail.marksAwarded,
-        };
+    if (!canRevealAnswers) {
+      return res.json({
+        success: true,
+        data: {
+          _id: result._id,
+          assessment: result.assessment,
+          course: result.course,
+          student: result.student,
+          totalQuestions: result.totalQuestions,
+          gradedAt: result.gradedAt,
+          resultsReleased: false,
+          canRevealAnswers: false,
+          questionReview: null,
+        },
       });
     }
+
+    let questionReview = null;
+    const qIds = result.answersDetail.map((d) => d.question);
+    const questions = await Question.find({ _id: { $in: qIds } })
+      .populate('topic', 'title')
+      .lean();
+    const qMap = new Map(questions.map((q) => [String(q._id), q]));
+
+    questionReview = result.answersDetail.map((detail) => {
+      const q = qMap.get(String(detail.question));
+      return {
+        questionId: detail.question,
+        questionText: q?.questionText || 'Question removed',
+        options: q?.options || [],
+        correctAnswerIndex: q?.correctAnswerIndex,
+        explanation: q?.explanation || '',
+        topicTitle: q?.topic?.title || 'General',
+        selectedOptionIndex: detail.selectedOptionIndex,
+        isCorrect: detail.isCorrect,
+        marksAwarded: detail.marksAwarded,
+      };
+    });
 
     res.json({
       success: true,
       data: {
         ...result,
         answersDetail: undefined,
-        canRevealAnswers,
+        resultsReleased,
+        canRevealAnswers: true,
         questionReview,
       },
     });
@@ -556,7 +594,22 @@ exports.listMyResults = async (req, res, next) => {
       .sort({ gradedAt: -1 })
       .lean();
 
-    res.json({ success: true, data: results });
+    const sanitized = results.map((r) => {
+      const released = Boolean(r.assessment?.resultsReleased);
+      if (released) {
+        return { ...r, resultsReleased: true };
+      }
+      return {
+        _id: r._id,
+        assessment: r.assessment,
+        course: r.course,
+        totalQuestions: r.totalQuestions,
+        gradedAt: r.gradedAt,
+        resultsReleased: false,
+      };
+    });
+
+    res.json({ success: true, data: sanitized });
   } catch (err) {
     next(err);
   }

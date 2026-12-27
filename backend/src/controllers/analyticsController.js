@@ -270,13 +270,13 @@ exports.getStudentAnalytics = async (req, res, next) => {
     const studentId =
       req.params.studentId && req.user.role !== 'student' ? req.params.studentId : req.user._id;
 
-    const [enrollments, results, recommendations] = await Promise.all([
+    const [enrollments, allResults, recommendations] = await Promise.all([
       Enrollment.find({
         student: studentId,
         $or: [{ status: 'approved' }, { status: { $exists: false } }],
       }).populate('course', 'title code thumbnailColor').lean(),
       AssessmentResult.find({ student: studentId })
-        .populate('assessment', 'title')
+        .populate('assessment', 'title resultsReleased')
         .populate('course', 'title code')
         .sort({ gradedAt: 1 })
         .lean(),
@@ -286,6 +286,28 @@ exports.getStudentAnalytics = async (req, res, next) => {
         .sort({ scorePercent: 1 })
         .lean(),
     ]);
+
+    // Only show marks/analytics from released assessments to students
+    const results =
+      req.user.role === 'student'
+        ? allResults.filter((r) => Boolean(r.assessment?.resultsReleased))
+        : allResults;
+
+    const recentResults = [...allResults]
+      .reverse()
+      .slice(0, 6)
+      .map((r) => {
+        const released = Boolean(r.assessment?.resultsReleased) || req.user.role !== 'student';
+        if (released) return { ...r, resultsReleased: true };
+        return {
+          _id: r._id,
+          assessment: r.assessment,
+          course: r.course,
+          totalQuestions: r.totalQuestions,
+          gradedAt: r.gradedAt,
+          resultsReleased: false,
+        };
+      });
 
     const enrolledCourseIds = enrollments.map((e) => e.course._id);
     const availableAssessmentsCount = await Assessment.countDocuments({
@@ -364,7 +386,7 @@ exports.getStudentAnalytics = async (req, res, next) => {
         weakTopics,
         strongTopics,
         recommendations,
-        recentResults: [...results].reverse().slice(0, 6),
+        recentResults,
       },
     });
   } catch (err) {

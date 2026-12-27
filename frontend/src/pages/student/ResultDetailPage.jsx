@@ -24,6 +24,54 @@ export default function ResultDetailPage() {
   if (loading) return <LoadingSpinner />;
   if (!result) return null;
 
+  if (!result.resultsReleased && !result.canRevealAnswers) {
+    return (
+      <div>
+        <Link to="/student/results" className="btn btn-ghost btn-sm" style={{ marginBottom: 14 }}>
+          <ArrowLeft size={16} /> Back to My Results
+        </Link>
+
+        <div className="card" style={{ borderTop: '4px solid #d97706', textAlign: 'center', padding: '48px 28px' }}>
+          <div
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: '50%',
+              background: '#fffbeb',
+              color: '#d97706',
+              display: 'grid',
+              placeItems: 'center',
+              margin: '0 auto 18px',
+            }}
+          >
+            <Lock size={28} />
+          </div>
+          <div className="flex-row" style={{ justifyContent: 'center', gap: 8, marginBottom: 10 }}>
+            <span className="badge badge-primary">{result.course?.code}</span>
+            <span className="badge badge-warning">Pending Instructor Release</span>
+          </div>
+          <h1 style={{ margin: '0 0 10px', fontSize: 24 }}>{result.assessment?.title}</h1>
+          <p style={{ margin: '0 auto 8px', maxWidth: 520, color: '#475569', fontSize: 15, lineHeight: 1.6 }}>
+            Your assessment has been submitted successfully! Your <strong>marks</strong>,{' '}
+            <strong>topic-wise performance</strong>, and <strong>answer key</strong> will appear here
+            as soon as the instructor releases the results.
+          </p>
+          <p style={{ margin: '0 0 24px', color: '#64748b', fontSize: 13 }}>
+            Submitted on {new Date(result.gradedAt).toLocaleString()} · {result.totalQuestions} questions
+          </p>
+          <div className="flex-row" style={{ justifyContent: 'center', gap: 10 }}>
+            <Link to="/student/assessments" className="btn btn-primary btn-sm">
+              Back to Assessments
+            </Link>
+            <Link to="/student/results" className="btn btn-secondary btn-sm">
+              View All Submissions
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const hasWeak = (result.topicBreakdown || []).some((t) => t.percentage < 50);
 
   return (

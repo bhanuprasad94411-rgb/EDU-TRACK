@@ -61,9 +61,15 @@ export default function StudentAssessmentsPage() {
                 <div className="flex-row" style={{ justifyContent: 'space-between' }}>
                   <span className="badge badge-primary">{a.course?.code}</span>
                   {done ? (
-                    <span className={`badge ${a.myResult.passed ? 'badge-success' : 'badge-danger'}`}>
-                      <CheckCircle2 size={13} /> {a.myResult.percentage}% · {a.myResult.passed ? 'Pass' : 'Fail'}
-                    </span>
+                    a.myResult.resultsReleased ? (
+                      <span className={`badge ${a.myResult.passed ? 'badge-success' : 'badge-danger'}`}>
+                        <CheckCircle2 size={13} /> {a.myResult.percentage}% · {a.myResult.passed ? 'Pass' : 'Fail'}
+                      </span>
+                    ) : (
+                      <span className="badge badge-warning">
+                        <CheckCircle2 size={13} /> Submitted · Pending Result
+                      </span>
+                    )
                   ) : inProgress ? (
                     <span className="badge badge-warning">In Progress</span>
                   ) : (
@@ -86,7 +92,7 @@ export default function StudentAssessmentsPage() {
 
                 {done ? (
                   <Link to={`/student/results/${a.myResult._id}`} className="btn btn-secondary btn-sm">
-                    View Result
+                    {a.myResult.resultsReleased ? 'View Result & Answer Key' : 'Submission Status'}
                   </Link>
                 ) : (
                   <button

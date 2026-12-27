@@ -76,17 +76,21 @@ export default function StudentResultsPage() {
                   <tr key={r._id}>
                     <td style={{ fontWeight: 600 }}>{r.assessment?.title}</td>
                     <td><span className="badge badge-neutral">{r.course?.code}</span></td>
-                    <td>{r.obtainedMarks} / {r.totalMarks}</td>
-                    <td><strong>{r.percentage}%</strong></td>
+                    <td>{r.resultsReleased ? `${r.obtainedMarks} / ${r.totalMarks}` : '—'}</td>
+                    <td>{r.resultsReleased ? <strong>{r.percentage}%</strong> : '—'}</td>
                     <td>
-                      <span className={`badge ${r.passed ? 'badge-success' : 'badge-danger'}`}>
-                        {r.passed ? 'Pass' : 'Fail'}
-                      </span>
+                      {r.resultsReleased ? (
+                        <span className={`badge ${r.passed ? 'badge-success' : 'badge-danger'}`}>
+                          {r.passed ? 'Pass' : 'Fail'}
+                        </span>
+                      ) : (
+                        <span className="badge badge-warning">Pending Release</span>
+                      )}
                     </td>
                     <td>{new Date(r.gradedAt).toLocaleDateString()}</td>
                     <td>
                       <Link to={`/student/results/${r._id}`} className="btn btn-secondary btn-sm">
-                        View Report
+                        {r.resultsReleased ? 'View Result & Key' : 'View Status'}
                       </Link>
                     </td>
                   </tr>
