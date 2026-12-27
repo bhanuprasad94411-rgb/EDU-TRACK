@@ -38,12 +38,13 @@ function isHeadTurned(landmarks) {
   return yawOffset > YAW_THRESHOLD || pitchOffset > PITCH_THRESHOLD;
 }
 
-export default function CameraProctor({ active, onViolation }) {
+export default function CameraProctor({ active, onViolation, onStatusChange, compact = false }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const landmarkerRef = useRef(null);
   const timerRef = useRef(null);
   const onViolationRef = useRef(onViolation);
+  const onStatusChangeRef = useRef(onStatusChange);
   const issueStartRef = useRef(null);
   const issueKindRef = useRef(null);
   const lastStrikeRef = useRef(0);
@@ -54,6 +55,16 @@ export default function CameraProctor({ active, onViolation }) {
   useEffect(() => {
     onViolationRef.current = onViolation;
   }, [onViolation]);
+
+  useEffect(() => {
+    onStatusChangeRef.current = onStatusChange;
+  }, [onStatusChange]);
+
+  useEffect(() => {
+    if (typeof onStatusChangeRef.current === 'function') {
+      onStatusChangeRef.current(status);
+    }
+  }, [status]);
 
   useEffect(() => {
     let cancelled = false;
@@ -223,11 +234,11 @@ export default function CameraProctor({ active, onViolation }) {
   }[status];
 
   return (
-    <div className="card" style={{ marginTop: 16 }}>
+    <div className={compact ? '' : 'card'} style={compact ? { marginTop: 12 } : { marginTop: 16 }}>
       <div className="flex-row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
         <div className="flex-row" style={{ gap: 6, fontWeight: 700, fontSize: 14 }}>
           {status === 'error' ? <CameraOff size={16} color="#64748b" /> : <Camera size={16} color="#4f46e5" />}
-          <span>Live Camera</span>
+          <span>{compact ? 'Pre-Exam Face Check' : 'Live Camera'}</span>
         </div>
         <span className={`badge ${meta.badge}`} style={{ fontSize: 11 }}>
           {status === 'initializing' && <Loader2 size={11} className="spin" />}
@@ -245,6 +256,8 @@ export default function CameraProctor({ active, onViolation }) {
           border: `2px solid ${meta.color}`,
           background: '#0f172a',
           aspectRatio: '4 / 3',
+          maxHeight: compact ? 220 : undefined,
+          margin: compact ? '0 auto' : undefined,
         }}
       >
         <video
@@ -298,9 +311,11 @@ export default function CameraProctor({ active, onViolation }) {
         </div>
       </div>
 
-      <div style={{ fontSize: 11, color: '#64748b', marginTop: 8, lineHeight: 1.45 }}>
-        Processed locally in your browser. Leaving frame, turning head, or multiple faces count toward the <strong>3-violation limit</strong>.
-      </div>
+      {!compact && (
+        <div style={{ fontSize: 11, color: '#64748b', marginTop: 8, lineHeight: 1.45 }}>
+          Processed locally in your browser. Leaving frame, turning head, or multiple faces count toward the <strong>3-violation limit</strong>.
+        </div>
+      )}
     </div>
   );
 }

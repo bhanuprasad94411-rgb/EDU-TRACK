@@ -4,6 +4,7 @@ import { ClipboardCheck, Clock, CheckCircle2, PlayCircle } from 'lucide-react';
 import api, { getErrorMessage } from '../../api/client';
 import { useToast } from '../../context/ToastContext';
 import { LoadingSpinner, EmptyState, Modal } from '../../components/UI';
+import CameraProctor from '../../components/CameraProctor';
 
 export default function StudentAssessmentsPage() {
   const toast = useToast();
@@ -11,6 +12,7 @@ export default function StudentAssessmentsPage() {
   const [assessments, setAssessments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [confirmItem, setConfirmItem] = useState(null);
+  const [faceStatus, setFaceStatus] = useState('initializing');
 
   useEffect(() => {
     api
@@ -110,20 +112,34 @@ export default function StudentAssessmentsPage() {
 
       <Modal
         open={Boolean(confirmItem)}
-        onClose={() => setConfirmItem(null)}
+        onClose={() => {
+          setConfirmItem(null);
+          setFaceStatus('initializing');
+        }}
         title={`Start: ${confirmItem?.title || ''}`}
         footer={
           <>
-            <button className="btn btn-secondary" onClick={() => setConfirmItem(null)}>Cancel</button>
+            <button
+              className="btn btn-secondary"
+              onClick={() => {
+                setConfirmItem(null);
+                setFaceStatus('initializing');
+              }}
+            >
+              Cancel
+            </button>
             <button
               className="btn btn-primary"
+              disabled={faceStatus !== 'ok'}
+              title={faceStatus !== 'ok' ? 'Center your face in the camera to start' : 'Start exam'}
               onClick={() => {
                 const id = confirmItem._id;
                 setConfirmItem(null);
+                setFaceStatus('initializing');
                 launchExamInFullscreen(id);
               }}
             >
-              Begin Timed Assessment
+              {faceStatus === 'ok' ? 'Begin Timed Assessment' : 'Verify Face to Start'}
             </button>
           </>
         }
@@ -136,17 +152,34 @@ export default function StudentAssessmentsPage() {
             on the server and persists after page refresh.
           </span>
         </div>
-        <p style={{ fontSize: 14, color: '#334155', lineHeight: 1.6 }}>
-          {confirmItem?.instructions}
-        </p>
-        <ul style={{ fontSize: 13, color: '#475569', paddingLeft: 18 }}>
+
+        <ul style={{ fontSize: 13, color: '#475569', paddingLeft: 18, marginBottom: 12 }}>
           <li>Passing marks: {confirmItem?.passingMarks} / {confirmItem?.totalMarks}</li>
           <li>The exam automatically opens in <strong>full-screen mode</strong> with <strong>live camera face monitoring</strong>.</li>
           <li>Exiting full screen, switching tabs, leaving the camera frame, or turning your head away counts as a violation — <strong>3 violations will auto-submit and close your exam.</strong></li>
-          <li>Each question has 4 options with one correct answer.</li>
-          <li>Your assessment will automatically submit when the timer reaches 00:00.</li>
           <li>Duplicate submissions are strictly prevented.</li>
         </ul>
+
+        {confirmItem && (
+          <CameraProctor
+            active={Boolean(confirmItem)}
+            compact
+            onStatusChange={setFaceStatus}
+          />
+        )}
+
+        <div
+          className={`alert-banner ${faceStatus === 'ok' ? 'alert-success' : 'alert-warning'}`}
+          style={{ marginTop: 12, marginBottom: 0, fontSize: 13 }}
+        >
+          {faceStatus === 'ok'
+            ? 'Face verified! You are centered and ready to begin the exam.'
+            : faceStatus === 'initializing'
+            ? 'Allow camera access and wait a moment for face detection to initialize...'
+            : faceStatus === 'error'
+            ? 'Camera access is required for verification. Please allow camera permission and retry.'
+            : 'Position your face clearly in the center of the camera (single face, looking forward) to unlock the exam.'}
+        </div>
       </Modal>
     </div>
   );
