@@ -181,6 +181,54 @@ exports.bulkDeleteQuestions = async (req, res, next) => {
   }
 };
 
+exports.bulkUpdateQuestionStatus = async (req, res, next) => {
+  try {
+    const { ids = [], status } = req.body;
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return res.status(400).json({ success: false, message: 'No question IDs provided.' });
+    }
+    if (!['approved', 'rejected', 'draft'].includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid status value.' });
+    }
+
+    const questions = await Question.find({ _id: { $in: ids } });
+    if (questions.length === 0) {
+      return res.status(404).json({ success: false, message: 'No matching questions found.' });
+    }
+
+    const uniqueCourseIds = [...new Set(questions.map((q) => String(q.course)))];
+    for (const cid of uniqueCourseIds) {
+      await ensureCourseAccess(cid, req.user);
+    }
+
+    const updateFields =
+      status === 'approved'
+        ? { status: 'approved', approvedBy: req.user._id, approvedAt: new Date() }
+        : { status, approvedBy: null, approvedAt: null };
+
+    const result = await Question.updateMany(
+      { _id: { $in: questions.map((q) => q._id) } },
+      { $set: updateFields }
+    );
+
+    await logActivity({
+      user: req.user._id,
+      role: req.user.role,
+      action: `questions_bulk_${status}`,
+      entityType: 'Question',
+      description: `Marked ${result.modifiedCount} question(s) as ${status}`,
+    });
+
+    res.json({
+      success: true,
+      message: `Marked ${questions.length} question(s) as ${status}.`,
+      modifiedCount: result.modifiedCount,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 /**
  * Generate AI MCQs and save them strictly as DRAFT (never auto-published).
  */

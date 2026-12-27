@@ -152,16 +152,31 @@ export default function AIQuestionGeneratorPage() {
     }
   };
 
-  const handleDeleteAll = async () => {
-    if (questions.length === 0) return;
+  const handleBulkAction = async (action) => {
+    if (!action || questions.length === 0) return;
     const filterLabel = statusFilter ? `${statusFilter} ` : '';
-    if (!window.confirm(`Permanently delete all ${questions.length} ${filterLabel}question(s) shown below?`)) {
+    const ids = questions.map((q) => q._id);
+
+    if (action === 'delete') {
+      if (!window.confirm(`Permanently delete all ${questions.length} ${filterLabel}question(s) shown below?`)) {
+        return;
+      }
+      try {
+        const res = await api.post('/questions/bulk-delete', { ids });
+        toast.success(res.data.message);
+        loadQuestions();
+      } catch (err) {
+        toast.error(getErrorMessage(err));
+      }
+      return;
+    }
+
+    const verb = action === 'approved' ? 'approve' : 'reject';
+    if (!window.confirm(`${verb === 'approve' ? 'Approve' : 'Reject'} all ${questions.length} ${filterLabel}question(s) shown below?`)) {
       return;
     }
     try {
-      const res = await api.post('/questions/bulk-delete', {
-        ids: questions.map((q) => q._id),
-      });
+      const res = await api.patch('/questions/bulk-status', { ids, status: action });
       toast.success(res.data.message);
       loadQuestions();
     } catch (err) {
@@ -367,13 +382,18 @@ export default function AIQuestionGeneratorPage() {
               <option value="rejected">Rejected</option>
             </select>
             {questions.length > 0 && (
-              <button
-                type="button"
-                className="btn btn-danger-ghost btn-sm"
-                onClick={handleDeleteAll}
+              <select
+                className="form-control"
+                style={{ width: 175 }}
+                value=""
+                onChange={(e) => handleBulkAction(e.target.value)}
+                aria-label="Bulk actions"
               >
-                <Trash2 size={14} /> Delete All ({questions.length})
-              </button>
+                <option value="">Bulk Actions...</option>
+                <option value="approved">Approve All ({questions.length})</option>
+                <option value="rejected">Reject All ({questions.length})</option>
+                <option value="delete">Delete All ({questions.length})</option>
+              </select>
             )}
           </div>
         </div>
